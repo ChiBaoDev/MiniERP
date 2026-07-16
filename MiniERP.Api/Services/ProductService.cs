@@ -85,6 +85,12 @@ public class ProductService
             throw new Exception("Product not found");
 
 
+        var skuExists = await _repository.ExistsSkuForOtherProduct(dto.Sku, id);
+
+        if (skuExists)
+            throw new Exception("Product SKU already exists");
+
+
         var categoryExists = await _repository.CategoryExists(dto.CategoryId);
 
         if (!categoryExists)

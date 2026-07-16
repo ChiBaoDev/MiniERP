@@ -24,6 +24,7 @@ public class UnitRepository
     public async Task<Unit?> GetById(int id)
     {
         return await _context.Units
+            .Include(x => x.Products)
             .FirstOrDefaultAsync(x => x.Id == id);
     }
 

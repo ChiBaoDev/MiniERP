@@ -40,6 +40,13 @@ public class ProductRepository
     }
 
 
+    public async Task<bool> ExistsSkuForOtherProduct(string sku, int id)
+    {
+        return await _context.Products
+            .AnyAsync(x => x.Sku == sku && x.Id != id);
+    }
+
+
     public async Task<bool> CategoryExists(int categoryId)
     {
         return await _context.Categories

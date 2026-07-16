@@ -24,6 +24,7 @@ public class CategoryRepository
     public async Task<Category?> GetById(int id)
     {
         return await _context.Categories
+            .Include(x => x.Products)
             .FirstOrDefaultAsync(x => x.Id == id);
     }
 
