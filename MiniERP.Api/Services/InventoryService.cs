@@ -6,8 +6,8 @@ namespace MiniERP.Api.Services;
 
 public class InventoryService
 {
-    private const string ImportTransactionType = "IMPORT";
-    private const string ExportTransactionType = "EXPORT";
+    private const string ImportTransactionType = "IMPORT_STOCK";
+    private const string ExportTransactionType = "EXPORT_STOCK";
 
     private readonly InventoryRepository _repository;
 
@@ -44,42 +44,36 @@ public class InventoryService
 
     public async Task<InventoryResponseDto> Import(InventoryImportDto dto)
     {
-        if (dto.Quantity <= 0)
-            throw new Exception("Import quantity must be greater than 0");
-
-
-        var productExists = await _repository.ProductExists(dto.ProductId);
-
-        if (!productExists)
-            throw new Exception("Product not found");
+        EnsurePositiveQuantity(dto.Quantity, "Import quantity");
+        await EnsureProductExists(dto.ProductId);
 
 
         var inventory = await _repository.GetByProductId(dto.ProductId);
+        var isNewInventory = inventory == null;
 
-        if (inventory == null)
+        if (isNewInventory)
         {
             inventory = new Inventory
             {
                 ProductId = dto.ProductId,
                 Quantity = dto.Quantity
             };
-
-            await _repository.Add(inventory);
         }
         else
         {
-            inventory.Quantity += dto.Quantity;
-
-            await _repository.Update(inventory);
+            inventory!.Quantity += dto.Quantity;
         }
 
 
-        await _repository.AddStockTransaction(new StockTransaction
-        {
-            ProductId = dto.ProductId,
-            TransactionType = ImportTransactionType,
-            Quantity = dto.Quantity
-        });
+        EnsureInventoryIsNotNegative(inventory.Quantity);
+
+        await _repository.SaveInventoryWithStockTransaction(
+            inventory,
+            CreateStockTransaction(
+                dto.ProductId,
+                ImportTransactionType,
+                dto.Quantity),
+            isNewInventory);
 
 
         var result = await _repository.GetByProductId(dto.ProductId);
@@ -90,8 +84,8 @@ public class InventoryService
 
     public async Task<InventoryResponseDto> Export(InventoryExportDto dto)
     {
-        if (dto.Quantity <= 0)
-            throw new Exception("Export quantity must be greater than 0");
+        EnsurePositiveQuantity(dto.Quantity, "Export quantity");
+        await EnsureProductExists(dto.ProductId);
 
 
         var inventory = await _repository.GetByProductId(dto.ProductId);
@@ -101,20 +95,20 @@ public class InventoryService
 
 
         if (inventory.Quantity < dto.Quantity)
-            throw new Exception("Not enough inventory quantity");
+            throw new Exception("Export quantity cannot exceed current inventory quantity");
 
 
         inventory.Quantity -= dto.Quantity;
 
-        await _repository.Update(inventory);
+        EnsureInventoryIsNotNegative(inventory.Quantity);
 
-
-        await _repository.AddStockTransaction(new StockTransaction
-        {
-            ProductId = dto.ProductId,
-            TransactionType = ExportTransactionType,
-            Quantity = dto.Quantity
-        });
+        await _repository.SaveInventoryWithStockTransaction(
+            inventory,
+            CreateStockTransaction(
+                dto.ProductId,
+                ExportTransactionType,
+                dto.Quantity),
+            isNewInventory: false);
 
 
         var result = await _repository.GetByProductId(dto.ProductId);
@@ -131,6 +125,43 @@ public class InventoryService
         return stockTransactions
             .Select(Map)
             .ToList();
+    }
+
+
+    private async Task EnsureProductExists(int productId)
+    {
+        var productExists = await _repository.ProductExists(productId);
+
+        if (!productExists)
+            throw new Exception("Product not found");
+    }
+
+
+    private void EnsurePositiveQuantity(int quantity, string fieldName)
+    {
+        if (quantity <= 0)
+            throw new Exception($"{fieldName} must be greater than 0");
+    }
+
+
+    private void EnsureInventoryIsNotNegative(int quantity)
+    {
+        if (quantity < 0)
+            throw new Exception("Inventory quantity cannot be negative");
+    }
+
+
+    private StockTransaction CreateStockTransaction(
+        int productId,
+        string transactionType,
+        int quantity)
+    {
+        return new StockTransaction
+        {
+            ProductId = productId,
+            TransactionType = transactionType,
+            Quantity = quantity
+        };
     }
 
 

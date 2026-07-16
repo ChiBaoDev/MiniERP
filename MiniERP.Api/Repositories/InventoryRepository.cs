@@ -62,6 +62,34 @@ public class InventoryRepository
     }
 
 
+    public async Task SaveInventoryWithStockTransaction(
+        Inventory inventory,
+        StockTransaction stockTransaction,
+        bool isNewInventory)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            if (isNewInventory)
+                _context.Inventories.Add(inventory);
+            else
+                _context.Inventories.Update(inventory);
+
+
+            _context.StockTransactions.Add(stockTransaction);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+
     public async Task<List<StockTransaction>> GetStockTransactions()
     {
         return await _context.StockTransactions
