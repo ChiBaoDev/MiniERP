@@ -26,6 +26,9 @@ builder.Services.AddDbContext<MiniErpDbContext>(options =>
 //add repo
 builder.Services.AddScoped<CustomerRepository>();
 builder.Services.AddScoped<SupplierRepository>();
+builder.Services.AddScoped<CategoryRepository>();
+builder.Services.AddScoped<UnitRepository>();
+builder.Services.AddScoped<ProductRepository>();
 //add service
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<SupplierService>();

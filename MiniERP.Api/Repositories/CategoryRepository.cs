@@ -1,0 +1,60 @@
+using Microsoft.EntityFrameworkCore;
+using MiniERP.Api.Data;
+using MiniERP.Api.Models;
+
+namespace MiniERP.Api.Repositories;
+
+public class CategoryRepository
+{
+    private readonly MiniErpDbContext _context;
+
+
+    public CategoryRepository(MiniErpDbContext context)
+    {
+        _context = context;
+    }
+
+
+    public async Task<List<Category>> GetAll()
+    {
+        return await _context.Categories.ToListAsync();
+    }
+
+
+    public async Task<Category?> GetById(int id)
+    {
+        return await _context.Categories
+            .FirstOrDefaultAsync(x => x.Id == id);
+    }
+
+
+    public async Task<bool> ExistsName(string name)
+    {
+        return await _context.Categories
+            .AnyAsync(x => x.Name == name);
+    }
+
+
+    public async Task Add(Category category)
+    {
+        _context.Categories.Add(category);
+
+        await _context.SaveChangesAsync();
+    }
+
+
+    public async Task Update(Category category)
+    {
+        _context.Categories.Update(category);
+
+        await _context.SaveChangesAsync();
+    }
+
+
+    public async Task Delete(Category category)
+    {
+        _context.Categories.Remove(category);
+
+        await _context.SaveChangesAsync();
+    }
+}
