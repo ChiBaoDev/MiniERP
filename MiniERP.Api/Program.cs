@@ -32,6 +32,9 @@ builder.Services.AddScoped<ProductRepository>();
 //add service
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<SupplierService>();
+builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<UnitService>();
+builder.Services.AddScoped<ProductService>();
 var app = builder.Build();
 
 //buildswagger
