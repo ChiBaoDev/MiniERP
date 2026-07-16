@@ -90,13 +90,20 @@ public class SupplierService
 
 
 
-    public async Task Delete(int id)
+        public async Task Delete(int id)
     {
         var supplier = await _repository.GetById(id);
 
 
         if(supplier == null)
             throw new Exception("Supplier not found");
+
+
+        if(supplier.PurchaseOrders.Any())
+        {
+            throw new Exception(
+                "Cannot delete supplier with existing orders");
+        }
 
 
         await _repository.Delete(supplier);

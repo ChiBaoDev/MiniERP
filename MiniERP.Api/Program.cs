@@ -2,15 +2,22 @@ using MiniERP.Api.Repositories;
 using MiniERP.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using MiniERP.Api.Data;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+//add validator
+builder.Services
+    .AddValidatorsFromAssemblyContaining<Program>();
 //add swagger
 builder.Services.AddSwaggerGen();
 //add controllers
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .AddFluentValidation();
 //add database
 builder.Services.AddDbContext<MiniErpDbContext>(options =>
     options.UseNpgsql(

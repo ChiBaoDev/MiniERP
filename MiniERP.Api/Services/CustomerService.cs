@@ -92,18 +92,24 @@ public class CustomerService
 
 
 
-    public async Task Delete(int id)
-    {
-        var customer = await _repository.GetById(id);
+        public async Task Delete(int id)
+        {
+            var customer = await _repository.GetById(id);
 
 
-        if(customer == null)
-            throw new Exception("Customer not found");
+            if(customer == null)
+                throw new Exception("Customer not found");
 
 
-        await _repository.Delete(customer);
-    }
+            if(customer.SalesOrders.Any())
+            {
+                throw new Exception(
+                    "Cannot delete customer with existing orders");
+            }
 
+
+            await _repository.Delete(customer);
+        }
 
 
     private CustomerResponseDto Map(Customer customer)
