@@ -1,4 +1,5 @@
 using MiniERP.Api.Repositories;
+using MiniERP.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -11,6 +12,9 @@ builder.Services.AddControllers();
 //add repo
 builder.Services.AddScoped<CustomerRepository>();
 builder.Services.AddScoped<SupplierRepository>();
+//add service
+builder.Services.AddScoped<CustomerService>();
+builder.Services.AddScoped<SupplierService>();
 var app = builder.Build();
 
 //buildswagger
