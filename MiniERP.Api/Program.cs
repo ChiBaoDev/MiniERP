@@ -36,6 +36,7 @@ builder.Services.AddScoped<SupplierService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<UnitService>();
 builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<InventoryService>();
 var app = builder.Build();
 
 //buildswagger
