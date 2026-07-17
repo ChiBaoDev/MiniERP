@@ -85,35 +85,40 @@ public class PurchaseOrderService
             "confirm");
 
 
-        foreach (var item in purchaseOrder.PurchaseOrderItems)
-        {
-            var inventory = await _inventoryRepository.GetByProductId(item.ProductId);
-            var isNewInventory = inventory == null;
+        var inventories = new List<Inventory>();
+        var stockTransactions = new List<StockTransaction>();
 
-            if (isNewInventory)
+        foreach (var productGroup in purchaseOrder.PurchaseOrderItems.GroupBy(item => item.ProductId))
+        {
+            var inventory = await _inventoryRepository.GetByProductId(productGroup.Key);
+            var totalQuantity = productGroup.Sum(item => item.Quantity);
+
+            if (inventory == null)
             {
                 inventory = new Inventory
                 {
-                    ProductId = item.ProductId,
-                    Quantity = item.Quantity
+                    ProductId = productGroup.Key,
+                    Quantity = totalQuantity
                 };
             }
             else
             {
-                inventory!.Quantity += item.Quantity;
+                inventory.Quantity += totalQuantity;
             }
 
 
-            await _inventoryRepository.SaveInventoryWithStockTransaction(
-                inventory,
-                CreateStockTransaction(item),
-                isNewInventory);
+            inventories.Add(inventory);
         }
 
+        stockTransactions.AddRange(
+            purchaseOrder.PurchaseOrderItems.Select(CreateStockTransaction));
 
         purchaseOrder.Status = ConfirmedStatus;
 
-        await _repository.Update(purchaseOrder);
+        await _inventoryRepository.SavePurchaseOrderConfirmation(
+            purchaseOrder,
+            inventories,
+            stockTransactions);
 
         var result = await _repository.GetById(id);
 
