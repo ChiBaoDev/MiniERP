@@ -21,6 +21,7 @@ public class AuthController : ControllerBase
 
 
     // POST: api/auth/register
+    [AllowAnonymous]
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequestDto dto)
     {
@@ -34,6 +35,7 @@ public class AuthController : ControllerBase
 
 
     // POST: api/auth/login
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequestDto dto)
     {
