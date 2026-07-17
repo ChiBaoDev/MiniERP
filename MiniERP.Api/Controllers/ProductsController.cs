@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Products;
 using MiniERP.Api.Services;
 
@@ -24,11 +25,9 @@ public class ProductsController : ControllerBase
         var result = await _service.Create(dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            data = result
-        });
+        return Ok(ApiResponse.Ok(
+            result,
+            "Product created successfully"));
     }
 
 
@@ -39,7 +38,7 @@ public class ProductsController : ControllerBase
         var result = await _service.GetAll();
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -51,10 +50,11 @@ public class ProductsController : ControllerBase
 
 
         if (result == null)
-            return NotFound();
+            return NotFound(ApiResponse.Fail(
+                "Product not found"));
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -67,11 +67,8 @@ public class ProductsController : ControllerBase
         await _service.Update(id, dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            message = "Product updated successfully"
-        });
+        return Ok(ApiResponse.Ok(
+            message: "Product updated successfully"));
     }
 
 
@@ -82,10 +79,7 @@ public class ProductsController : ControllerBase
         await _service.Delete(id);
 
 
-        return Ok(new
-        {
-            success = true,
-            message = "Product deleted successfully"
-        });
+        return Ok(ApiResponse.Ok(
+            message: "Product deleted successfully"));
     }
 }

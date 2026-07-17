@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Units;
 using MiniERP.Api.Services;
 
@@ -24,11 +25,9 @@ public class UnitsController : ControllerBase
         var result = await _service.Create(dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            data = result
-        });
+        return Ok(ApiResponse.Ok(
+            result,
+            "Unit created successfully"));
     }
 
 
@@ -39,7 +38,7 @@ public class UnitsController : ControllerBase
         var result = await _service.GetAll();
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -52,11 +51,8 @@ public class UnitsController : ControllerBase
         await _service.Update(id, dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            message = "Unit updated successfully"
-        });
+        return Ok(ApiResponse.Ok(
+            message: "Unit updated successfully"));
     }
 
 
@@ -67,10 +63,7 @@ public class UnitsController : ControllerBase
         await _service.Delete(id);
 
 
-        return Ok(new
-        {
-            success = true,
-            message = "Unit deleted successfully"
-        });
+        return Ok(ApiResponse.Ok(
+            message: "Unit deleted successfully"));
     }
 }

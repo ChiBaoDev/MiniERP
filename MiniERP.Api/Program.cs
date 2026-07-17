@@ -1,5 +1,6 @@
 using MiniERP.Api.Repositories;
 using MiniERP.Api.Services;
+using MiniERP.Api.Middleware;
 using Microsoft.EntityFrameworkCore;
 using MiniERP.Api.Data;
 using FluentValidation;
@@ -38,6 +39,8 @@ builder.Services.AddScoped<UnitService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<InventoryService>();
 var app = builder.Build();
+
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 //buildswagger
 app.UseSwagger();

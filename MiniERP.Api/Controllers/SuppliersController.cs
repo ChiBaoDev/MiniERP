@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Suppliers;
 using MiniERP.Api.Services;
 
@@ -26,11 +27,9 @@ public class SuppliersController : ControllerBase
         var result = await _service.Create(dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            data = result
-        });
+        return Ok(ApiResponse.Ok(
+            result,
+            "Supplier created successfully"));
     }
 
 
@@ -42,7 +41,7 @@ public class SuppliersController : ControllerBase
         var result = await _service.GetAll();
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -55,10 +54,11 @@ public class SuppliersController : ControllerBase
 
 
         if(result == null)
-            return NotFound();
+            return NotFound(ApiResponse.Fail(
+                "Supplier not found"));
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -72,11 +72,8 @@ public class SuppliersController : ControllerBase
         await _service.Update(id, dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            message = "Supplier updated successfully"
-        });
+        return Ok(ApiResponse.Ok(
+            message: "Supplier updated successfully"));
     }
 
 
@@ -88,10 +85,7 @@ public class SuppliersController : ControllerBase
         await _service.Delete(id);
 
 
-        return Ok(new
-        {
-            success = true,
-            message = "Supplier deleted successfully"
-        });
+        return Ok(ApiResponse.Ok(
+            message: "Supplier deleted successfully"));
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Inventory;
 using MiniERP.Api.Services;
 
@@ -24,11 +25,9 @@ public class InventoryController : ControllerBase
         var result = await _service.Import(dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            data = result
-        });
+        return Ok(ApiResponse.Ok(
+            result,
+            "Inventory imported successfully"));
     }
 
 
@@ -39,11 +38,9 @@ public class InventoryController : ControllerBase
         var result = await _service.Export(dto);
 
 
-        return Ok(new
-        {
-            success = true,
-            data = result
-        });
+        return Ok(ApiResponse.Ok(
+            result,
+            "Inventory exported successfully"));
     }
 
 
@@ -55,10 +52,11 @@ public class InventoryController : ControllerBase
 
 
         if (result == null)
-            return NotFound();
+            return NotFound(ApiResponse.Fail(
+                "Inventory not found"));
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -69,6 +67,6 @@ public class InventoryController : ControllerBase
         var result = await _service.GetStockTransactions();
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 }
