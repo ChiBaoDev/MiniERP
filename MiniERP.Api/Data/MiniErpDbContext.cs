@@ -72,6 +72,8 @@ public partial class MiniErpDbContext : DbContext
 
             entity.HasIndex(e => e.Email, "customers_email_key").IsUnique();
 
+            entity.HasIndex(e => e.Name, "idx_customers_name");
+
             entity.HasIndex(e => e.Phone, "customers_phone_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
@@ -142,6 +144,8 @@ public partial class MiniErpDbContext : DbContext
 
             entity.HasIndex(e => e.CategoryId, "idx_products_category");
 
+            entity.HasIndex(e => e.Name, "idx_products_name");
+
             entity.HasIndex(e => e.Sku, "products_sku_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
@@ -173,6 +177,10 @@ public partial class MiniErpDbContext : DbContext
             entity.HasKey(e => e.Id).HasName("purchase_orders_pkey");
 
             entity.ToTable("purchase_orders");
+
+            entity.HasIndex(e => e.OrderDate, "idx_purchase_orders_order_date");
+
+            entity.HasIndex(e => e.Status, "idx_purchase_orders_status");
 
             entity.HasIndex(e => e.SupplierId, "idx_purchase_orders_supplier");
 
@@ -239,6 +247,10 @@ public partial class MiniErpDbContext : DbContext
             entity.ToTable("sales_orders");
 
             entity.HasIndex(e => e.CustomerId, "idx_sales_orders_customer");
+
+            entity.HasIndex(e => e.OrderDate, "idx_sales_orders_order_date");
+
+            entity.HasIndex(e => e.Status, "idx_sales_orders_status");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CustomerId).HasColumnName("customer_id");

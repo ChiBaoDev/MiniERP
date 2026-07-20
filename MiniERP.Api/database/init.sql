@@ -63,6 +63,9 @@ CREATE TABLE customers (
     address VARCHAR(255)
 );
 
+CREATE INDEX idx_customers_name
+ON customers(name);
+
 
 
 -- =========================
@@ -134,6 +137,9 @@ CREATE TABLE products (
 CREATE INDEX idx_products_category
 ON products(category_id);
 
+CREATE INDEX idx_products_name
+ON products(name);
+
 
 
 -- =========================
@@ -180,6 +186,12 @@ CREATE TABLE purchase_orders (
 
 CREATE INDEX idx_purchase_orders_supplier
 ON purchase_orders(supplier_id);
+
+CREATE INDEX idx_purchase_orders_status
+ON purchase_orders(status);
+
+CREATE INDEX idx_purchase_orders_order_date
+ON purchase_orders(order_date);
 
 
 
@@ -244,6 +256,12 @@ CREATE TABLE sales_orders (
 
 CREATE INDEX idx_sales_orders_customer
 ON sales_orders(customer_id);
+
+CREATE INDEX idx_sales_orders_status
+ON sales_orders(status);
+
+CREATE INDEX idx_sales_orders_order_date
+ON sales_orders(order_date);
 
 
 
