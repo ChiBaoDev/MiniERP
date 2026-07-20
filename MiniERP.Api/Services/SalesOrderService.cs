@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using MiniERP.Api.Data;
 using MiniERP.Api.DTOs.SalesOrders;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -11,14 +13,17 @@ public class SalesOrderService
     private const string CancelledStatus = "Cancelled";
     private const string ExportTransactionType = "EXPORT_STOCK";
 
+    private readonly MiniErpDbContext _context;
     private readonly SalesOrderRepository _repository;
     private readonly InventoryRepository _inventoryRepository;
 
 
     public SalesOrderService(
+        MiniErpDbContext context,
         SalesOrderRepository repository,
         InventoryRepository inventoryRepository)
     {
+        _context = context;
         _repository = repository;
         _inventoryRepository = inventoryRepository;
     }
@@ -74,31 +79,43 @@ public class SalesOrderService
             salesOrder,
             "confirm");
 
-        var inventories = new List<Inventory>();
-        var stockTransactions = new List<StockTransaction>();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        foreach (var productGroup in salesOrder.SalesOrderItems.GroupBy(item => item.ProductId))
+        try
         {
-            var inventory = await GetInventoryOrThrow(productGroup.Key);
-            var totalQuantity = productGroup.Sum(item => item.Quantity);
+            var inventories = new List<Inventory>();
+            var stockTransactions = new List<StockTransaction>();
 
-            EnsureEnoughInventory(
-                inventory,
-                totalQuantity);
+            foreach (var productGroup in salesOrder.SalesOrderItems.GroupBy(item => item.ProductId))
+            {
+                var inventory = await GetInventoryOrThrow(productGroup.Key);
+                var totalQuantity = productGroup.Sum(item => item.Quantity);
 
-            inventory.Quantity -= totalQuantity;
-            inventories.Add(inventory);
+                EnsureEnoughInventory(
+                    inventory,
+                    totalQuantity);
+
+                inventory.Quantity -= totalQuantity;
+                inventories.Add(inventory);
+            }
+
+            stockTransactions.AddRange(
+                salesOrder.SalesOrderItems.Select(CreateStockTransaction));
+
+            salesOrder.Status = ConfirmedStatus;
+
+            await SaveSalesOrderConfirmation(
+                salesOrder,
+                inventories,
+                stockTransactions);
+
+            await transaction.CommitAsync();
         }
-
-        stockTransactions.AddRange(
-            salesOrder.SalesOrderItems.Select(CreateStockTransaction));
-
-        salesOrder.Status = ConfirmedStatus;
-
-        await _inventoryRepository.SaveSalesOrderConfirmation(
-            salesOrder,
-            inventories,
-            stockTransactions);
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
 
         var result = await _repository.GetById(id);
 
@@ -121,6 +138,30 @@ public class SalesOrderService
         var result = await _repository.GetById(id);
 
         return Map(result!);
+    }
+
+
+    private async Task SaveSalesOrderConfirmation(
+        SalesOrder salesOrder,
+        List<Inventory> inventories,
+        List<StockTransaction> stockTransactions)
+    {
+        if (_context.Entry(salesOrder).State == EntityState.Detached)
+        {
+            _context.SalesOrders.Update(salesOrder);
+        }
+
+        foreach (var inventory in inventories)
+        {
+            if (_context.Entry(inventory).State == EntityState.Detached)
+            {
+                _context.Inventories.Update(inventory);
+            }
+        }
+
+        _context.StockTransactions.AddRange(stockTransactions);
+
+        await _context.SaveChangesAsync();
     }
 
 

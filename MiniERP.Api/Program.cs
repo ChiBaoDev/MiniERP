@@ -94,6 +94,7 @@ builder.Services.AddScoped<ProductRepository>();
 builder.Services.AddScoped<InventoryRepository>();
 builder.Services.AddScoped<PurchaseOrderRepository>();
 builder.Services.AddScoped<SalesOrderRepository>();
+builder.Services.AddScoped<PaymentRepository>();
 //add service
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<CustomerService>();
@@ -104,6 +105,7 @@ builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PurchaseOrderService>();
 builder.Services.AddScoped<SalesOrderService>();
+builder.Services.AddScoped<PaymentService>();
 var app = builder.Build();
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
