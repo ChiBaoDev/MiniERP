@@ -15,12 +15,33 @@ public class ProductRepository
     }
 
 
-    public async Task<List<Product>> GetAll()
+    public async Task<List<Product>> GetAll(
+        string? search = null,
+        int? categoryId = null,
+        int? skip = null,
+        int? take = null)
     {
-        return await _context.Products
-            .Include(x => x.Category)
-            .Include(x => x.Unit)
-            .ToListAsync();
+        var query = BuildQuery(
+            search,
+            categoryId);
+
+        query = ApplyPagination(
+            query,
+            skip,
+            take);
+
+        return await query.ToListAsync();
+    }
+
+
+    public async Task<int> GetTotalCount(
+        string? search = null,
+        int? categoryId = null)
+    {
+        return await BuildQuery(
+            search,
+            categoryId)
+            .CountAsync();
     }
 
 
@@ -58,6 +79,52 @@ public class ProductRepository
     {
         return await _context.Units
             .AnyAsync(x => x.Id == unitId);
+    }
+
+
+    private IQueryable<Product> BuildQuery(
+        string? search,
+        int? categoryId)
+    {
+        var query = _context.Products
+            .Include(x => x.Category)
+            .Include(x => x.Unit)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var keyword = search.Trim();
+
+            query = query.Where(x =>
+                x.Name.Contains(keyword)
+                || x.Sku.Contains(keyword));
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(x => x.CategoryId == categoryId.Value);
+        }
+
+        return query.OrderBy(x => x.Id);
+    }
+
+
+    private static IQueryable<Product> ApplyPagination(
+        IQueryable<Product> query,
+        int? skip,
+        int? take)
+    {
+        if (skip.HasValue && skip.Value > 0)
+        {
+            query = query.Skip(skip.Value);
+        }
+
+        if (take.HasValue && take.Value >= 0)
+        {
+            query = query.Take(take.Value);
+        }
+
+        return query;
     }
 
 

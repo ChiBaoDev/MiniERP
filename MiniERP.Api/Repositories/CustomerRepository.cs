@@ -15,9 +15,25 @@ public class CustomerRepository
     }
 
 
-    public async Task<List<Customer>> GetAll()
+    public async Task<List<Customer>> GetAll(
+        string? search = null,
+        int? skip = null,
+        int? take = null)
     {
-        return await _context.Customers.ToListAsync();
+        var query = BuildQuery(search);
+
+        query = ApplyPagination(
+            query,
+            skip,
+            take);
+
+        return await query.ToListAsync();
+    }
+
+
+    public async Task<int> GetTotalCount(string? search = null)
+    {
+        return await BuildQuery(search).CountAsync();
     }
 
 
@@ -32,6 +48,44 @@ public class CustomerRepository
     {
         return await _context.Customers
             .AnyAsync(x => x.Phone == phone);
+    }
+
+
+    private IQueryable<Customer> BuildQuery(string? search)
+    {
+        var query = _context.Customers.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var keyword = search.Trim();
+
+            query = query.Where(x =>
+                x.Name.Contains(keyword)
+                || (x.Phone != null && x.Phone.Contains(keyword))
+                || (x.Email != null && x.Email.Contains(keyword))
+                || (x.Address != null && x.Address.Contains(keyword)));
+        }
+
+        return query.OrderBy(x => x.Id);
+    }
+
+
+    private static IQueryable<Customer> ApplyPagination(
+        IQueryable<Customer> query,
+        int? skip,
+        int? take)
+    {
+        if (skip.HasValue && skip.Value > 0)
+        {
+            query = query.Skip(skip.Value);
+        }
+
+        if (take.HasValue && take.Value >= 0)
+        {
+            query = query.Take(take.Value);
+        }
+
+        return query;
     }
 
 

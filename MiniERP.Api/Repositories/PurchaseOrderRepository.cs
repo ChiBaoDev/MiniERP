@@ -25,14 +25,37 @@ public class PurchaseOrderRepository
     }
 
 
-    public async Task<List<PurchaseOrder>> GetAll()
+    public async Task<List<PurchaseOrder>> GetAll(
+        string? status = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        int? skip = null,
+        int? take = null)
     {
-        return await _context.PurchaseOrders
-            .Include(x => x.Supplier)
-            .Include(x => x.PurchaseOrderItems)
-                .ThenInclude(x => x.Product)
-            .OrderByDescending(x => x.OrderDate)
-            .ToListAsync();
+        var query = BuildQuery(
+            status,
+            fromDate,
+            toDate);
+
+        query = ApplyPagination(
+            query,
+            skip,
+            take);
+
+        return await query.ToListAsync();
+    }
+
+
+    public async Task<int> GetTotalCount(
+        string? status = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null)
+    {
+        return await BuildQuery(
+            status,
+            fromDate,
+            toDate)
+            .CountAsync();
     }
 
 
@@ -43,6 +66,61 @@ public class PurchaseOrderRepository
             .Include(x => x.PurchaseOrderItems)
                 .ThenInclude(x => x.Product)
             .FirstOrDefaultAsync(x => x.Id == id);
+    }
+
+
+    private IQueryable<PurchaseOrder> BuildQuery(
+        string? status,
+        DateTime? fromDate,
+        DateTime? toDate)
+    {
+        var query = _context.PurchaseOrders
+            .Include(x => x.Supplier)
+            .Include(x => x.PurchaseOrderItems)
+                .ThenInclude(x => x.Product)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var orderStatus = status.Trim();
+
+            query = query.Where(x => x.Status == orderStatus);
+        }
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(x =>
+                x.OrderDate.HasValue
+                && x.OrderDate.Value >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(x =>
+                x.OrderDate.HasValue
+                && x.OrderDate.Value <= toDate.Value);
+        }
+
+        return query.OrderByDescending(x => x.OrderDate);
+    }
+
+
+    private static IQueryable<PurchaseOrder> ApplyPagination(
+        IQueryable<PurchaseOrder> query,
+        int? skip,
+        int? take)
+    {
+        if (skip.HasValue && skip.Value > 0)
+        {
+            query = query.Skip(skip.Value);
+        }
+
+        if (take.HasValue && take.Value >= 0)
+        {
+            query = query.Take(take.Value);
+        }
+
+        return query;
     }
 
 
