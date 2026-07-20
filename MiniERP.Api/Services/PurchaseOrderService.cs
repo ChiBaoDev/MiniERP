@@ -1,3 +1,6 @@
+using MiniERP.Api.Common;
+using Microsoft.EntityFrameworkCore;
+using MiniERP.Api.Data;
 using MiniERP.Api.DTOs.PurchaseOrders;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -11,14 +14,17 @@ public class PurchaseOrderService
     private const string CancelledStatus = "Cancelled";
     private const string ImportTransactionType = "IMPORT_STOCK";
 
+    private readonly MiniErpDbContext _context;
     private readonly PurchaseOrderRepository _repository;
     private readonly InventoryRepository _inventoryRepository;
 
 
     public PurchaseOrderService(
+        MiniErpDbContext context,
         PurchaseOrderRepository repository,
         InventoryRepository inventoryRepository)
     {
+        _context = context;
         _repository = repository;
         _inventoryRepository = inventoryRepository;
     }
@@ -53,14 +59,35 @@ public class PurchaseOrderService
     }
 
 
-    public async Task<List<PurchaseOrderResponseDto>> GetAll()
+    public async Task<PagedResponse<PurchaseOrderResponseDto>> GetAll(PurchaseOrderQueryDto? query = null)
     {
-        var purchaseOrders = await _repository.GetAll();
+        query ??= new PurchaseOrderQueryDto();
 
+        var currentPage = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.Limit < 1 ? 10 : query.Limit;
+        var skip = (currentPage - 1) * pageSize;
 
-        return purchaseOrders
+        var totalItems = await _repository.GetTotalCount(
+            query.Status,
+            query.FromDate,
+            query.ToDate);
+
+        var purchaseOrders = await _repository.GetAll(
+            query.Status,
+            query.FromDate,
+            query.ToDate,
+            skip,
+            pageSize);
+
+        var items = purchaseOrders
             .Select(Map)
             .ToList();
+
+        return CreatePagedResponse(
+            items,
+            totalItems,
+            currentPage,
+            pageSize);
     }
 
 
@@ -115,7 +142,7 @@ public class PurchaseOrderService
 
         purchaseOrder.Status = ConfirmedStatus;
 
-        await _inventoryRepository.SavePurchaseOrderConfirmation(
+        await SavePurchaseOrderConfirmation(
             purchaseOrder,
             inventories,
             stockTransactions);
@@ -194,6 +221,35 @@ public class PurchaseOrderService
     }
 
 
+    private async Task SavePurchaseOrderConfirmation(
+        PurchaseOrder purchaseOrder,
+        List<Inventory> inventories,
+        List<StockTransaction> stockTransactions)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            foreach (var inventory in inventories)
+            {
+                if (inventory.Id == 0)
+                    await _inventoryRepository.Add(inventory);
+                else
+                    await _inventoryRepository.Update(inventory);
+            }
+
+            await _inventoryRepository.AddStockTransactions(stockTransactions);
+            await _repository.Update(purchaseOrder);
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+
     private void EnsurePendingStatus(
         PurchaseOrder purchaseOrder,
         string action)
@@ -210,6 +266,23 @@ public class PurchaseOrderService
             ProductId = item.ProductId,
             TransactionType = ImportTransactionType,
             Quantity = item.Quantity
+        };
+    }
+
+
+    private static PagedResponse<PurchaseOrderResponseDto> CreatePagedResponse(
+        List<PurchaseOrderResponseDto> items,
+        int totalItems,
+        int currentPage,
+        int pageSize)
+    {
+        return new PagedResponse<PurchaseOrderResponseDto>
+        {
+            Items = items,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+            CurrentPage = currentPage,
+            PageSize = pageSize
         };
     }
 

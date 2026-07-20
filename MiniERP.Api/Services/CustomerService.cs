@@ -1,3 +1,4 @@
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Customers;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -46,14 +47,29 @@ public class CustomerService
 
 
 
-    public async Task<List<CustomerResponseDto>> GetAll()
+    public async Task<PagedResponse<CustomerResponseDto>> GetAll(CustomerQueryDto? query = null)
     {
-        var customers = await _repository.GetAll();
+        query ??= new CustomerQueryDto();
 
+        var currentPage = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.Limit < 1 ? 10 : query.Limit;
+        var skip = (currentPage - 1) * pageSize;
 
-        return customers
+        var totalItems = await _repository.GetTotalCount(query.Search);
+        var customers = await _repository.GetAll(
+            query.Search,
+            skip,
+            pageSize);
+
+        var items = customers
             .Select(Map)
             .ToList();
+
+        return CreatePagedResponse(
+            items,
+            totalItems,
+            currentPage,
+            pageSize);
     }
 
 
@@ -110,6 +126,23 @@ public class CustomerService
 
             await _repository.Delete(customer);
         }
+
+
+    private static PagedResponse<CustomerResponseDto> CreatePagedResponse(
+        List<CustomerResponseDto> items,
+        int totalItems,
+        int currentPage,
+        int pageSize)
+    {
+        return new PagedResponse<CustomerResponseDto>
+        {
+            Items = items,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+            CurrentPage = currentPage,
+            PageSize = pageSize
+        };
+    }
 
 
     private CustomerResponseDto Map(Customer customer)

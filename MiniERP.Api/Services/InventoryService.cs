@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using MiniERP.Api.Data;
 using MiniERP.Api.DTOs.Inventory;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -9,11 +11,15 @@ public class InventoryService
     private const string ImportTransactionType = "IMPORT_STOCK";
     private const string ExportTransactionType = "EXPORT_STOCK";
 
+    private readonly MiniErpDbContext _context;
     private readonly InventoryRepository _repository;
 
 
-    public InventoryService(InventoryRepository repository)
+    public InventoryService(
+        MiniErpDbContext context,
+        InventoryRepository repository)
     {
+        _context = context;
         _repository = repository;
     }
 
@@ -67,7 +73,7 @@ public class InventoryService
 
         EnsureInventoryIsNotNegative(inventory.Quantity);
 
-        await _repository.SaveInventoryWithStockTransaction(
+        await SaveInventoryWithStockTransaction(
             inventory,
             CreateStockTransaction(
                 dto.ProductId,
@@ -102,7 +108,7 @@ public class InventoryService
 
         EnsureInventoryIsNotNegative(inventory.Quantity);
 
-        await _repository.SaveInventoryWithStockTransaction(
+        await SaveInventoryWithStockTransaction(
             inventory,
             CreateStockTransaction(
                 dto.ProductId,
@@ -148,6 +154,31 @@ public class InventoryService
     {
         if (quantity < 0)
             throw new Exception("Inventory quantity cannot be negative");
+    }
+
+
+    private async Task SaveInventoryWithStockTransaction(
+        Inventory inventory,
+        StockTransaction stockTransaction,
+        bool isNewInventory)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            if (isNewInventory)
+                await _repository.Add(inventory);
+            else
+                await _repository.Update(inventory);
+
+            await _repository.AddStockTransaction(stockTransaction);
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
 

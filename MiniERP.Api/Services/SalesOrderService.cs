@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MiniERP.Api.Common;
 using MiniERP.Api.Data;
 using MiniERP.Api.DTOs.SalesOrders;
 using MiniERP.Api.Models;
@@ -50,13 +51,35 @@ public class SalesOrderService
     }
 
 
-    public async Task<List<SalesOrderResponseDto>> GetAll()
+    public async Task<PagedResponse<SalesOrderResponseDto>> GetAll(SalesOrderQueryDto? query = null)
     {
-        var salesOrders = await _repository.GetAll();
+        query ??= new SalesOrderQueryDto();
 
-        return salesOrders
+        var currentPage = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.Limit < 1 ? 10 : query.Limit;
+        var skip = (currentPage - 1) * pageSize;
+
+        var totalItems = await _repository.GetTotalCount(
+            query.Status,
+            query.FromDate,
+            query.ToDate);
+
+        var salesOrders = await _repository.GetAll(
+            query.Status,
+            query.FromDate,
+            query.ToDate,
+            skip,
+            pageSize);
+
+        var items = salesOrders
             .Select(Map)
             .ToList();
+
+        return CreatePagedResponse(
+            items,
+            totalItems,
+            currentPage,
+            pageSize);
     }
 
 
@@ -146,22 +169,13 @@ public class SalesOrderService
         List<Inventory> inventories,
         List<StockTransaction> stockTransactions)
     {
-        if (_context.Entry(salesOrder).State == EntityState.Detached)
-        {
-            _context.SalesOrders.Update(salesOrder);
-        }
-
         foreach (var inventory in inventories)
         {
-            if (_context.Entry(inventory).State == EntityState.Detached)
-            {
-                _context.Inventories.Update(inventory);
-            }
+            await _inventoryRepository.Update(inventory);
         }
 
-        _context.StockTransactions.AddRange(stockTransactions);
-
-        await _context.SaveChangesAsync();
+        await _inventoryRepository.AddStockTransactions(stockTransactions);
+        await _repository.Update(salesOrder);
     }
 
 
@@ -294,6 +308,23 @@ public class SalesOrderService
             ProductId = item.ProductId,
             TransactionType = ExportTransactionType,
             Quantity = item.Quantity
+        };
+    }
+
+
+    private static PagedResponse<SalesOrderResponseDto> CreatePagedResponse(
+        List<SalesOrderResponseDto> items,
+        int totalItems,
+        int currentPage,
+        int pageSize)
+    {
+        return new PagedResponse<SalesOrderResponseDto>
+        {
+            Items = items,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+            CurrentPage = currentPage,
+            PageSize = pageSize
         };
     }
 
