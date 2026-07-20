@@ -33,9 +33,9 @@ public class ProductsController : ControllerBase
 
     // GET: api/products
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] ProductQueryDto query)
     {
-        var result = await _service.GetAll();
+        var result = await _service.GetAll(query);
 
 
         return Ok(ApiResponse.Ok(result));

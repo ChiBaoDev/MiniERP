@@ -33,9 +33,9 @@ public class PurchaseOrdersController : ControllerBase
 
     // GET: api/purchase-orders
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] PurchaseOrderQueryDto query)
     {
-        var result = await _service.GetAll();
+        var result = await _service.GetAll(query);
 
 
         return Ok(ApiResponse.Ok(result));

@@ -36,9 +36,9 @@ public class CustomersController : ControllerBase
 
     // GET: api/customers
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] CustomerQueryDto query)
     {
-        var result = await _service.GetAll();
+        var result = await _service.GetAll(query);
 
 
         return Ok(ApiResponse.Ok(result));
