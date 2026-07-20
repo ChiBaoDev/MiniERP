@@ -12,11 +12,15 @@ public class SalesOrderService
     private const string ExportTransactionType = "EXPORT_STOCK";
 
     private readonly SalesOrderRepository _repository;
+    private readonly InventoryRepository _inventoryRepository;
 
 
-    public SalesOrderService(SalesOrderRepository repository)
+    public SalesOrderService(
+        SalesOrderRepository repository,
+        InventoryRepository inventoryRepository)
     {
         _repository = repository;
+        _inventoryRepository = inventoryRepository;
     }
 
 
@@ -91,7 +95,7 @@ public class SalesOrderService
 
         salesOrder.Status = ConfirmedStatus;
 
-        await _repository.SaveSalesOrderConfirmation(
+        await _inventoryRepository.SaveSalesOrderConfirmation(
             salesOrder,
             inventories,
             stockTransactions);
@@ -198,7 +202,7 @@ public class SalesOrderService
 
     private async Task<Inventory> GetInventoryOrThrow(int productId)
     {
-        var inventory = await _repository.GetInventory(productId);
+        var inventory = await _inventoryRepository.GetByProductId(productId);
 
         if (inventory == null)
             throw new Exception("Inventory not found");

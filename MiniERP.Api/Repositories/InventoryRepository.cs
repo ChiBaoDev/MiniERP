@@ -131,6 +131,43 @@ public class InventoryRepository
     }
 
 
+    public async Task SaveSalesOrderConfirmation(
+        SalesOrder salesOrder,
+        List<Inventory> inventories,
+        List<StockTransaction> stockTransactions)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            foreach (var inventory in inventories)
+            {
+                if (_context.Entry(inventory).State == EntityState.Detached)
+                {
+                    _context.Inventories.Update(inventory);
+                }
+            }
+
+
+            _context.StockTransactions.AddRange(stockTransactions);
+
+            if (_context.Entry(salesOrder).State == EntityState.Detached)
+            {
+                _context.SalesOrders.Update(salesOrder);
+            }
+
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+
     public async Task<List<StockTransaction>> GetStockTransactions()
     {
         return await _context.StockTransactions
