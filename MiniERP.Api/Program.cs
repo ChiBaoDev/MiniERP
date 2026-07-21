@@ -133,6 +133,7 @@ builder.Services.AddScoped<SalesOrderService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<DailySummaryJob>();
 var app = builder.Build();
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
