@@ -1,14 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using MiniERP.Api.Data;
-using MiniERP.Api.DTOs.Reports;
 using MiniERP.Api.Models;
 
 namespace MiniERP.Api.Repositories;
 
 public class ReportRepository
 {
-    private const string ConfirmedStatus = "Confirmed";
-    private const string CompletedStatus = "Completed";
     private const int DefaultLowStockThreshold = 10;
 
     private readonly MiniErpDbContext _context;
@@ -20,30 +17,35 @@ public class ReportRepository
     }
 
 
-    public async Task<List<RevenueReportDto>> GetRevenueReport(
+    public async Task<List<SalesOrder>> GetSalesOrders(
         DateTime? fromDate = null,
-        DateTime? toDate = null)
+        DateTime? toDate = null,
+        IReadOnlyCollection<string>? statuses = null)
     {
-        var query = BuildCompletedSalesOrderQuery(
+        var query = _context.SalesOrders
+            .Include(order => order.Customer)
+            .Include(order => order.SalesOrderItems)
+                .ThenInclude(item => item.Product)
+            .Include(order => order.Payments)
+            .AsQueryable();
+
+        if (statuses != null && statuses.Count > 0)
+        {
+            query = query.Where(order => statuses.Contains(order.Status));
+        }
+
+        query = ApplySalesOrderDateFilter(
+            query,
             fromDate,
             toDate);
 
         return await query
-            .GroupBy(order => order.OrderDate!.Value.Date)
-            .Select(group => new RevenueReportDto
-            {
-                OrderDate = group.Key,
-                TotalRevenue = group
-                    .SelectMany(order => order.SalesOrderItems)
-                    .Sum(item => item.Quantity * item.Price),
-                TotalOrders = group.Count()
-            })
-            .OrderBy(report => report.OrderDate)
+            .OrderByDescending(order => order.OrderDate)
             .ToListAsync();
     }
 
 
-    public async Task<List<LowStockReportDto>> GetLowStockReport(
+    public async Task<List<Inventory>> GetLowStockInventories(
         int threshold = DefaultLowStockThreshold)
     {
         return await _context.Inventories
@@ -51,81 +53,101 @@ public class ReportRepository
             .Where(inventory => inventory.Quantity < threshold)
             .OrderBy(inventory => inventory.Quantity)
             .ThenBy(inventory => inventory.Product.Name)
-            .Select(inventory => new LowStockReportDto
-            {
-                ProductName = inventory.Product.Name,
-                SKU = inventory.Product.Sku,
-                CurrentStock = inventory.Quantity
-            })
             .ToListAsync();
     }
 
 
-    public async Task<List<SalesExportDto>> GetSalesExport(
+    public async Task<List<PurchaseOrder>> GetPurchaseOrders(
         DateTime? fromDate = null,
         DateTime? toDate = null)
     {
-        var query = BuildCompletedSalesOrderQuery(
+        var query = _context.PurchaseOrders
+            .Include(order => order.Supplier)
+            .Include(order => order.PurchaseOrderItems)
+                .ThenInclude(item => item.Product)
+            .AsQueryable();
+
+        query = ApplyPurchaseOrderDateFilter(
+            query,
             fromDate,
-            toDate)
-            .Include(order => order.Customer)
-            .Include(order => order.Payments);
+            toDate);
 
         return await query
             .OrderByDescending(order => order.OrderDate)
-            .Select(order => new SalesExportDto
-            {
-                OrderNumber = $"SO-{order.Id}",
-                Customer = order.Customer.Name,
-                TotalAmount = order.SalesOrderItems
-                    .Sum(item => item.Quantity * item.Price),
-                PaymentStatus = GetPaymentStatus(
-                    order.SalesOrderItems.Sum(item => item.Quantity * item.Price),
-                    order.Payments.Sum(payment => payment.Amount)),
-                CreatedDate = order.OrderDate ?? DateTime.MinValue
-            })
             .ToListAsync();
     }
 
 
-    private IQueryable<SalesOrder> BuildCompletedSalesOrderQuery(
-        DateTime? fromDate,
-        DateTime? toDate)
+    public async Task<List<Payment>> GetPayments(
+        DateTime? fromDate = null,
+        DateTime? toDate = null)
     {
-        var query = _context.SalesOrders
-            .Include(order => order.SalesOrderItems)
-            .Where(order =>
-                order.OrderDate.HasValue
-                && (order.Status == ConfirmedStatus
-                    || order.Status == CompletedStatus))
+        var query = _context.Payments
+            .Include(payment => payment.SalesOrder)
             .AsQueryable();
 
         if (fromDate.HasValue)
         {
+            query = query.Where(payment =>
+                payment.PaymentDate.HasValue
+                && payment.PaymentDate.Value >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(payment =>
+                payment.PaymentDate.HasValue
+                && payment.PaymentDate.Value <= toDate.Value);
+        }
+
+        return await query
+            .OrderByDescending(payment => payment.PaymentDate)
+            .ToListAsync();
+    }
+
+
+    private static IQueryable<SalesOrder> ApplySalesOrderDateFilter(
+        IQueryable<SalesOrder> query,
+        DateTime? fromDate,
+        DateTime? toDate)
+    {
+        if (fromDate.HasValue)
+        {
             query = query.Where(order =>
-                order.OrderDate!.Value >= fromDate.Value);
+                order.OrderDate.HasValue
+                && order.OrderDate.Value >= fromDate.Value);
         }
 
         if (toDate.HasValue)
         {
             query = query.Where(order =>
-                order.OrderDate!.Value <= toDate.Value);
+                order.OrderDate.HasValue
+                && order.OrderDate.Value <= toDate.Value);
         }
 
         return query;
     }
 
 
-    private static string GetPaymentStatus(
-        decimal totalAmount,
-        decimal totalPaid)
+    private static IQueryable<PurchaseOrder> ApplyPurchaseOrderDateFilter(
+        IQueryable<PurchaseOrder> query,
+        DateTime? fromDate,
+        DateTime? toDate)
     {
-        if (totalPaid <= 0)
-            return "UNPAID";
+        if (fromDate.HasValue)
+        {
+            query = query.Where(order =>
+                order.OrderDate.HasValue
+                && order.OrderDate.Value >= fromDate.Value);
+        }
 
-        if (totalPaid < totalAmount)
-            return "PARTIAL";
+        if (toDate.HasValue)
+        {
+            query = query.Where(order =>
+                order.OrderDate.HasValue
+                && order.OrderDate.Value <= toDate.Value);
+        }
 
-        return "PAID";
+        return query;
     }
 }
