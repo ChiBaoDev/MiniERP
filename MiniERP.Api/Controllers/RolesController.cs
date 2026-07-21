@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Roles;
@@ -6,6 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = "AdminOnly")]
 public class RolesController : ControllerBase
 {
     private readonly RoleService _service;

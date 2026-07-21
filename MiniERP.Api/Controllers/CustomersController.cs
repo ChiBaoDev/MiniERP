@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Customers;
@@ -7,6 +8,7 @@ namespace MiniERP.Api.Controllers;
 
 
 [ApiController]
+[Authorize(Policy = "AuthenticatedRoles")]
 [Route("api/customers")]
 public class CustomersController : ControllerBase
 {

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Payments;
@@ -6,6 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = "AccountantAccess")]
 [Route("api/sales-orders/{salesOrderId}/payments")]
 public class PaymentsController : ControllerBase
 {

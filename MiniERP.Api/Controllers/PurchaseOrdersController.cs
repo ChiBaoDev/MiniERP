@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.PurchaseOrders;
@@ -6,6 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = "AuthenticatedRoles")]
 [Route("api/purchase-orders")]
 public class PurchaseOrdersController : ControllerBase
 {
@@ -19,6 +21,7 @@ public class PurchaseOrdersController : ControllerBase
 
 
     // POST: api/purchase-orders
+    [Authorize(Policy = "StaffAccess")]
     [HttpPost]
     public async Task<IActionResult> Create(PurchaseOrderCreateDto dto)
     {
@@ -60,6 +63,7 @@ public class PurchaseOrdersController : ControllerBase
 
 
     // POST: api/purchase-orders/{id}/confirm
+    [Authorize(Policy = "ManagerAccess")]
     [HttpPost("{id}/confirm")]
     public async Task<IActionResult> Confirm(int id)
     {

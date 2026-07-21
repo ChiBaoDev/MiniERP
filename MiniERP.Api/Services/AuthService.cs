@@ -75,7 +75,7 @@ public class AuthService
             Email = user.Email,
             FullName = user.FullName,
             Roles = user.Roles
-                .Select(role => role.Name)
+                .Select(role => NormalizeRole(role.Name))
                 .ToList()
         };
     }
@@ -105,9 +105,17 @@ public class AuthService
                 ? minutes
                 : 60;
 
+        var userRoles = user.Roles
+            .Select(role => NormalizeRole(role.Name))
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .Distinct()
+            .ToList();
+
         var claims = new List<Claim>
         {
+            new Claim("UserId", user.Id.ToString()),
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim("Email", user.Email),
             new Claim(ClaimTypes.Email, user.Email)
         };
 
@@ -118,8 +126,11 @@ public class AuthService
                 user.FullName));
         }
 
-        claims.AddRange(user.Roles.Select(role =>
-            new Claim(ClaimTypes.Role, role.Name)));
+        claims.AddRange(userRoles.Select(role =>
+            new Claim("Role", role)));
+
+        claims.AddRange(userRoles.Select(role =>
+            new Claim(ClaimTypes.Role, role)));
 
         var signingKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey));
@@ -140,6 +151,12 @@ public class AuthService
     }
 
 
+    private static string NormalizeRole(string role)
+    {
+        return role.Trim().ToUpperInvariant();
+    }
+
+
     private ProfileResponseDto MapProfile(User user)
     {
         return new ProfileResponseDto
@@ -149,7 +166,7 @@ public class AuthService
             FullName = user.FullName,
             CreatedAt = user.CreatedAt,
             Roles = user.Roles
-                .Select(role => role.Name)
+                .Select(role => NormalizeRole(role.Name))
                 .ToList()
         };
     }

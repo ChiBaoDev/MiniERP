@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using MiniERP.Api.Repositories;
 using MiniERP.Api.Services;
@@ -74,11 +75,33 @@ builder.Services
             ValidAudience = jwtSettings["Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtKey)),
+            NameClaimType = ClaimTypes.NameIdentifier,
+            RoleClaimType = ClaimTypes.Role,
             ClockSkew = TimeSpan.Zero
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireRole("ADMIN"));
+
+    options.AddPolicy("StaffAccess", policy =>
+        policy.RequireRole("ADMIN", "STAFF"));
+
+    options.AddPolicy("ManagerAccess", policy =>
+        policy.RequireRole("ADMIN", "MANAGER"));
+
+    options.AddPolicy("AccountantAccess", policy =>
+        policy.RequireRole("ADMIN", "ACCOUNTANT"));
+
+    options.AddPolicy("AuthenticatedRoles", policy =>
+        policy.RequireRole(
+            "ADMIN",
+            "STAFF",
+            "MANAGER",
+            "ACCOUNTANT"));
+});
 //add database
 builder.Services.AddDbContext<MiniErpDbContext>(options =>
     options.UseNpgsql(
