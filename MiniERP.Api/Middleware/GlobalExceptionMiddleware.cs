@@ -82,6 +82,14 @@ public class GlobalExceptionMiddleware
         }
 
 
+        if (exception is ApiException apiException)
+        {
+            return new ErrorResponse(
+                apiException.StatusCode,
+                apiException.Message);
+        }
+
+
         if (exception is DbUpdateException dbUpdateException)
         {
             return HandleDbUpdateException(dbUpdateException);

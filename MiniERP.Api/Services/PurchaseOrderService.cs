@@ -9,11 +9,6 @@ namespace MiniERP.Api.Services;
 
 public class PurchaseOrderService
 {
-    private const string PendingStatus = "Pending";
-    private const string ConfirmedStatus = "Confirmed";
-    private const string CancelledStatus = "Cancelled";
-    private const string ImportTransactionType = "IMPORT_STOCK";
-
     private readonly MiniErpDbContext _context;
     private readonly PurchaseOrderRepository _repository;
     private readonly InventoryRepository _inventoryRepository;
@@ -40,7 +35,7 @@ public class PurchaseOrderService
         {
             SupplierId = dto.SupplierId,
             OrderDate = DateTime.UtcNow,
-            Status = PendingStatus,
+            Status = OrderStatuses.Pending,
             PurchaseOrderItems = dto.Items
                 .Select(item => new PurchaseOrderItem
                 {
@@ -140,7 +135,7 @@ public class PurchaseOrderService
         stockTransactions.AddRange(
             purchaseOrder.PurchaseOrderItems.Select(CreateStockTransaction));
 
-        purchaseOrder.Status = ConfirmedStatus;
+        purchaseOrder.Status = OrderStatuses.Confirmed;
 
         await SavePurchaseOrderConfirmation(
             purchaseOrder,
@@ -162,7 +157,7 @@ public class PurchaseOrderService
             "cancel");
 
 
-        purchaseOrder.Status = CancelledStatus;
+        purchaseOrder.Status = OrderStatuses.Cancelled;
 
         await _repository.Update(purchaseOrder);
 
@@ -177,7 +172,7 @@ public class PurchaseOrderService
         var purchaseOrder = await _repository.GetById(id);
 
         if (purchaseOrder == null)
-            throw new Exception("Purchase order not found");
+            throw new NotFoundException("Purchase order not found");
 
 
         return purchaseOrder;
@@ -189,34 +184,34 @@ public class PurchaseOrderService
         var supplierExists = await _repository.SupplierExists(supplierId);
 
         if (!supplierExists)
-            throw new Exception("Supplier not found");
+            throw new NotFoundException("Supplier not found");
     }
 
 
     private async Task EnsureValidItems(List<PurchaseOrderItemCreateDto> items)
     {
         if (items.Count == 0)
-            throw new Exception("Purchase order must have at least one item");
+            throw new BadRequestException("Purchase order must have at least one item");
 
 
         foreach (var item in items)
         {
             if (item.ProductId <= 0)
-                throw new Exception("Product is required");
+                throw new BadRequestException("Product is required");
 
 
             var productExists = await _inventoryRepository.ProductExists(item.ProductId);
 
             if (!productExists)
-                throw new Exception("Product not found");
+                throw new NotFoundException("Product not found");
 
 
             if (item.Quantity <= 0)
-                throw new Exception("Quantity must be greater than 0");
+                throw new BadRequestException("Quantity must be greater than 0");
 
 
             if (item.Price < 0)
-                throw new Exception("UnitPrice must be greater than or equal to 0");
+                throw new BadRequestException("UnitPrice must be greater than or equal to 0");
         }
     }
 
@@ -254,8 +249,8 @@ public class PurchaseOrderService
         PurchaseOrder purchaseOrder,
         string action)
     {
-        if (purchaseOrder.Status != PendingStatus)
-            throw new Exception($"Purchase order must be pending to {action}");
+        if (purchaseOrder.Status != OrderStatuses.Pending)
+            throw new ConflictException($"Purchase order must be pending to {action}");
     }
 
 
@@ -264,7 +259,7 @@ public class PurchaseOrderService
         return new StockTransaction
         {
             ProductId = item.ProductId,
-            TransactionType = ImportTransactionType,
+            TransactionType = StockTransactionTypes.ImportStock,
             Quantity = item.Quantity
         };
     }

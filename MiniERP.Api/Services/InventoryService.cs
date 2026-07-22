@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MiniERP.Api.Common;
 using MiniERP.Api.Data;
 using MiniERP.Api.DTOs.Inventory;
 using MiniERP.Api.Models;
@@ -8,9 +9,6 @@ namespace MiniERP.Api.Services;
 
 public class InventoryService
 {
-    private const string ImportTransactionType = "IMPORT_STOCK";
-    private const string ExportTransactionType = "EXPORT_STOCK";
-
     private readonly MiniErpDbContext _context;
     private readonly InventoryRepository _repository;
 
@@ -77,7 +75,7 @@ public class InventoryService
             inventory,
             CreateStockTransaction(
                 dto.ProductId,
-                ImportTransactionType,
+                StockTransactionTypes.ImportStock,
                 dto.Quantity),
             isNewInventory);
 
@@ -97,11 +95,11 @@ public class InventoryService
         var inventory = await _repository.GetByProductId(dto.ProductId);
 
         if (inventory == null)
-            throw new Exception("Inventory not found");
+            throw new NotFoundException("Inventory not found");
 
 
         if (inventory.Quantity < dto.Quantity)
-            throw new Exception("Export quantity cannot exceed current inventory quantity");
+            throw new BadRequestException("Export quantity cannot exceed current inventory quantity");
 
 
         inventory.Quantity -= dto.Quantity;
@@ -112,7 +110,7 @@ public class InventoryService
             inventory,
             CreateStockTransaction(
                 dto.ProductId,
-                ExportTransactionType,
+                StockTransactionTypes.ExportStock,
                 dto.Quantity),
             isNewInventory: false);
 
@@ -139,21 +137,21 @@ public class InventoryService
         var productExists = await _repository.ProductExists(productId);
 
         if (!productExists)
-            throw new Exception("Product not found");
+            throw new NotFoundException("Product not found");
     }
 
 
     private void EnsurePositiveQuantity(int quantity, string fieldName)
     {
         if (quantity <= 0)
-            throw new Exception($"{fieldName} must be greater than 0");
+            throw new BadRequestException($"{fieldName} must be greater than 0");
     }
 
 
     private void EnsureInventoryIsNotNegative(int quantity)
     {
         if (quantity < 0)
-            throw new Exception("Inventory quantity cannot be negative");
+            throw new BadRequestException("Inventory quantity cannot be negative");
     }
 
 

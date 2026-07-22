@@ -1,3 +1,4 @@
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Payments;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -6,10 +7,6 @@ namespace MiniERP.Api.Services;
 
 public class PaymentService
 {
-    private const string UnpaidStatus = "Unpaid";
-    private const string PartialStatus = "Partial";
-    private const string PaidStatus = "Paid";
-
     private readonly PaymentRepository _repository;
 
 
@@ -85,7 +82,7 @@ public class PaymentService
         var salesOrder = await _repository.GetSalesOrder(salesOrderId);
 
         if (salesOrder == null)
-            throw new Exception("Sales order not found");
+            throw new NotFoundException("Sales order not found");
 
         return salesOrder;
     }
@@ -94,7 +91,7 @@ public class PaymentService
     private void EnsurePositiveAmount(decimal amount)
     {
         if (amount <= 0)
-            throw new Exception("Payment amount must be greater than 0");
+            throw new BadRequestException("Payment amount must be greater than 0");
     }
 
 
@@ -104,7 +101,7 @@ public class PaymentService
         decimal totalAmount)
     {
         if (totalPaid + amount > totalAmount)
-            throw new Exception("Total paid amount cannot exceed sales order total amount");
+            throw new BadRequestException("Total paid amount cannot exceed sales order total amount");
     }
 
 
@@ -120,12 +117,12 @@ public class PaymentService
         decimal totalAmount)
     {
         if (totalPaid <= 0)
-            return UnpaidStatus;
+            return PaymentStatuses.Unpaid;
 
         if (totalPaid < totalAmount)
-            return PartialStatus;
+            return PaymentStatuses.Partial;
 
-        return PaidStatus;
+        return PaymentStatuses.Paid;
     }
 
 

@@ -9,12 +9,6 @@ namespace MiniERP.Api.Services;
 
 public class SalesOrderService
 {
-    private const string PendingStatus = "Pending";
-    private const string ConfirmedStatus = "Confirmed";
-    private const string CancelledStatus = "Cancelled";
-    private const string UnpaidPaymentStatus = "Unpaid";
-    private const string ExportTransactionType = "EXPORT_STOCK";
-
     private readonly MiniErpDbContext _context;
     private readonly SalesOrderRepository _repository;
     private readonly InventoryRepository _inventoryRepository;
@@ -41,8 +35,8 @@ public class SalesOrderService
         {
             CustomerId = dto.CustomerId,
             OrderDate = DateTime.UtcNow,
-            Status = PendingStatus,
-            PaymentStatus = UnpaidPaymentStatus,
+            Status = OrderStatuses.Pending,
+            PaymentStatus = PaymentStatuses.Unpaid,
             SalesOrderItems = salesOrderItems
         };
 
@@ -127,7 +121,7 @@ public class SalesOrderService
             stockTransactions.AddRange(
                 salesOrder.SalesOrderItems.Select(CreateStockTransaction));
 
-            salesOrder.Status = ConfirmedStatus;
+            salesOrder.Status = OrderStatuses.Confirmed;
 
             await SaveSalesOrderConfirmation(
                 salesOrder,
@@ -156,7 +150,7 @@ public class SalesOrderService
             salesOrder,
             "cancel");
 
-        salesOrder.Status = CancelledStatus;
+        salesOrder.Status = OrderStatuses.Cancelled;
 
         await _repository.Update(salesOrder);
 
@@ -186,7 +180,7 @@ public class SalesOrderService
         var salesOrder = await _repository.GetById(id);
 
         if (salesOrder == null)
-            throw new Exception("Sales order not found");
+            throw new NotFoundException("Sales order not found");
 
         return salesOrder;
     }
@@ -197,22 +191,22 @@ public class SalesOrderService
         var customerExists = await _repository.CustomerExists(customerId);
 
         if (!customerExists)
-            throw new Exception("Customer not found");
+            throw new NotFoundException("Customer not found");
     }
 
 
     private async Task<List<SalesOrderItem>> BuildSalesOrderItems(List<SalesOrderItemCreateDto> items)
     {
         if (items.Count == 0)
-            throw new Exception("Sales order must have at least one item");
+            throw new BadRequestException("Sales order must have at least one item");
 
         foreach (var item in items)
         {
             if (item.ProductId <= 0)
-                throw new Exception("Product is required");
+                throw new BadRequestException("Product is required");
 
             if (item.Quantity <= 0)
-                throw new Exception("Quantity must be greater than 0");
+                throw new BadRequestException("Quantity must be greater than 0");
         }
 
         var products = new Dictionary<int, Product>();
@@ -251,7 +245,7 @@ public class SalesOrderService
         var product = await _repository.GetProduct(productId);
 
         if (product == null)
-            throw new Exception("Product not found");
+            throw new NotFoundException("Product not found");
 
         return product;
     }
@@ -262,7 +256,7 @@ public class SalesOrderService
         var inventory = await _inventoryRepository.GetByProductId(productId);
 
         if (inventory == null)
-            throw new Exception("Inventory not found");
+            throw new NotFoundException("Inventory not found");
 
         return inventory;
     }
@@ -280,7 +274,7 @@ public class SalesOrderService
             && activeProperty.GetValue(product) is bool isActive
             && !isActive)
         {
-            throw new Exception("Product is not active");
+            throw new ConflictException("Product is not active");
         }
     }
 
@@ -290,7 +284,7 @@ public class SalesOrderService
         int quantity)
     {
         if (inventory.Quantity < quantity)
-            throw new Exception("Not enough inventory");
+            throw new BadRequestException("Not enough inventory");
     }
 
 
@@ -298,8 +292,8 @@ public class SalesOrderService
         SalesOrder salesOrder,
         string action)
     {
-        if (salesOrder.Status != PendingStatus)
-            throw new Exception($"Sales order must be pending to {action}");
+        if (salesOrder.Status != OrderStatuses.Pending)
+            throw new ConflictException($"Sales order must be pending to {action}");
     }
 
 
@@ -308,7 +302,7 @@ public class SalesOrderService
         return new StockTransaction
         {
             ProductId = item.ProductId,
-            TransactionType = ExportTransactionType,
+            TransactionType = StockTransactionTypes.ExportStock,
             Quantity = item.Quantity
         };
     }
