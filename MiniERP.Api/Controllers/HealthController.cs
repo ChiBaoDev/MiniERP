@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniERP.Api.Common;
 
 namespace MiniERP.Api.Controllers;
 
@@ -9,6 +10,8 @@ public class HealthController : ControllerBase
     [HttpGet]
     public IActionResult Get()
     {
-        return Ok("API is running.");
+        return Ok(ApiResponse.Ok(
+            "API is running.",
+            "API health check successfully"));
     }
 }
