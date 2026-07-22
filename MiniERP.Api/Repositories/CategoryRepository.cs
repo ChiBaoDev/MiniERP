@@ -17,7 +17,11 @@ public class CategoryRepository
 
     public async Task<List<Category>> GetAll()
     {
-        return await _context.Categories.ToListAsync();
+        return await _context.Categories
+            .AsNoTracking()
+            .Where(x => x.IsActive && !x.IsDeleted)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
     }
 
 
@@ -25,7 +29,7 @@ public class CategoryRepository
     {
         return await _context.Categories
             .Include(x => x.Products)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.IsActive && !x.IsDeleted);
     }
 
 
@@ -33,6 +37,15 @@ public class CategoryRepository
     {
         return await _context.Categories
             .AnyAsync(x => x.Name == name);
+    }
+
+
+    public async Task<bool> ExistsNameForOtherCategory(
+        string name,
+        int id)
+    {
+        return await _context.Categories
+            .AnyAsync(x => x.Name == name && x.Id != id);
     }
 
 

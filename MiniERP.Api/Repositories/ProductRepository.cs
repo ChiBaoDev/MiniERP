@@ -50,7 +50,11 @@ public class ProductRepository
         return await _context.Products
             .Include(x => x.Category)
             .Include(x => x.Unit)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .Include(x => x.Inventory)
+            .Include(x => x.PurchaseOrderItems)
+            .Include(x => x.SalesOrderItems)
+            .Include(x => x.StockTransactions)
+            .FirstOrDefaultAsync(x => x.Id == id && x.IsActive && !x.IsDeleted);
     }
 
 
@@ -71,14 +75,14 @@ public class ProductRepository
     public async Task<bool> CategoryExists(int categoryId)
     {
         return await _context.Categories
-            .AnyAsync(x => x.Id == categoryId);
+            .AnyAsync(x => x.Id == categoryId && x.IsActive && !x.IsDeleted);
     }
 
 
     public async Task<bool> UnitExists(int unitId)
     {
         return await _context.Units
-            .AnyAsync(x => x.Id == unitId);
+            .AnyAsync(x => x.Id == unitId && x.IsActive && !x.IsDeleted);
     }
 
 
@@ -87,8 +91,10 @@ public class ProductRepository
         int? categoryId)
     {
         var query = _context.Products
+            .AsNoTracking()
             .Include(x => x.Category)
             .Include(x => x.Unit)
+            .Where(x => x.IsActive && !x.IsDeleted)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))

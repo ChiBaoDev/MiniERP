@@ -17,7 +17,11 @@ public class UnitRepository
 
     public async Task<List<Unit>> GetAll()
     {
-        return await _context.Units.ToListAsync();
+        return await _context.Units
+            .AsNoTracking()
+            .Where(x => x.IsActive && !x.IsDeleted)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
     }
 
 
@@ -25,7 +29,7 @@ public class UnitRepository
     {
         return await _context.Units
             .Include(x => x.Products)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.IsActive && !x.IsDeleted);
     }
 
 
@@ -33,6 +37,15 @@ public class UnitRepository
     {
         return await _context.Units
             .AnyAsync(x => x.Name == name);
+    }
+
+
+    public async Task<bool> ExistsNameForOtherUnit(
+        string name,
+        int id)
+    {
+        return await _context.Units
+            .AnyAsync(x => x.Name == name && x.Id != id);
     }
 
 

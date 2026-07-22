@@ -9,43 +9,32 @@ public class CustomerService
 {
     private readonly CustomerRepository _repository;
 
-
     public CustomerService(CustomerRepository repository)
     {
         _repository = repository;
     }
 
-
     public async Task<CustomerResponseDto> Create(CustomerCreateDto dto)
     {
-        // Check phone trùng
-        if (!string.IsNullOrEmpty(dto.Phone))
-        {
-            var exists = await _repository.ExistsPhone(dto.Phone);
+        var phone = NormalizeOptional(dto.Phone);
+        var email = NormalizeOptional(dto.Email);
 
-            if (exists)
-            {
-                throw new Exception("Phone already exists");
-            }
-        }
-
+        await EnsurePhoneIsUnique(phone);
+        await EnsureEmailIsUnique(email);
 
         var customer = new Customer
         {
             Name = dto.Name,
-            Email = dto.Email,
-            Phone = dto.Phone,
-            Address = dto.Address
+            Email = email,
+            Phone = phone,
+            Address = NormalizeOptional(dto.Address),
+            IsActive = true
         };
-
 
         await _repository.Add(customer);
 
-
         return Map(customer);
     }
-
-
 
     public async Task<PagedResponse<CustomerResponseDto>> GetAll(CustomerQueryDto? query = null)
     {
@@ -72,61 +61,149 @@ public class CustomerService
             pageSize);
     }
 
-
-
     public async Task<CustomerResponseDto?> GetById(int id)
     {
         var customer = await _repository.GetById(id);
 
-
         if (customer == null)
+        {
             return null;
-
+        }
 
         return Map(customer);
     }
-
-
 
     public async Task Update(int id, CustomerUpdateDto dto)
     {
         var customer = await _repository.GetById(id);
 
+        if (customer == null)
+        {
+            throw new NotFoundException("Customer not found");
+        }
 
-        if(customer == null)
-            throw new Exception("Customer not found");
+        var phone = NormalizeOptional(dto.Phone);
+        var email = NormalizeOptional(dto.Email);
 
+        await EnsurePhoneIsUniqueForUpdate(
+            phone,
+            id);
+        await EnsureEmailIsUniqueForUpdate(
+            email,
+            id);
 
         customer.Name = dto.Name;
-        customer.Email = dto.Email;
-        customer.Phone = dto.Phone;
-        customer.Address = dto.Address;
-
+        customer.Email = email;
+        customer.Phone = phone;
+        customer.Address = NormalizeOptional(dto.Address);
+        customer.UpdatedAt = DateTime.UtcNow;
 
         await _repository.Update(customer);
     }
 
+    public async Task Delete(int id)
+    {
+        var customer = await _repository.GetById(id);
 
-
-        public async Task Delete(int id)
+        if (customer == null)
         {
-            var customer = await _repository.GetById(id);
-
-
-            if(customer == null)
-                throw new Exception("Customer not found");
-
-
-            if(customer.SalesOrders.Any())
-            {
-                throw new Exception(
-                    "Cannot delete customer with existing orders");
-            }
-
-
-            await _repository.Delete(customer);
+            throw new NotFoundException("Customer not found");
         }
 
+        if (HasSalesOrderHistory(customer))
+        {
+            SoftDelete(customer);
+
+            await _repository.Update(customer);
+
+            return;
+        }
+
+        await _repository.Delete(customer);
+    }
+
+    private async Task EnsurePhoneIsUnique(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsPhone(phone);
+
+        if (exists)
+        {
+            throw new ConflictException("Customer phone already exists");
+        }
+    }
+
+    private async Task EnsureEmailIsUnique(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsEmail(email);
+
+        if (exists)
+        {
+            throw new ConflictException("Customer email already exists");
+        }
+    }
+
+    private async Task EnsurePhoneIsUniqueForUpdate(
+        string? phone,
+        int id)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsPhoneForOtherCustomer(
+            phone,
+            id);
+
+        if (exists)
+        {
+            throw new ConflictException("Customer phone already exists");
+        }
+    }
+
+    private async Task EnsureEmailIsUniqueForUpdate(
+        string? email,
+        int id)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsEmailForOtherCustomer(
+            email,
+            id);
+
+        if (exists)
+        {
+            throw new ConflictException("Customer email already exists");
+        }
+    }
+
+    private static bool HasSalesOrderHistory(Customer customer)
+    {
+        return customer.SalesOrders.Any();
+    }
+
+    private static void SoftDelete(Customer customer)
+    {
+        var deletedAt = DateTime.UtcNow;
+
+        customer.IsActive = false;
+        customer.IsDeleted = true;
+        customer.DeletedAt = deletedAt;
+        customer.UpdatedAt = deletedAt;
+    }
 
     private static PagedResponse<CustomerResponseDto> CreatePagedResponse(
         List<CustomerResponseDto> items,
@@ -144,8 +221,14 @@ public class CustomerService
         };
     }
 
+    private static string? NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Trim();
+    }
 
-    private CustomerResponseDto Map(Customer customer)
+    private static CustomerResponseDto Map(Customer customer)
     {
         return new CustomerResponseDto
         {

@@ -40,7 +40,8 @@ public class CustomerRepository
     public async Task<Customer?> GetById(int id)
     {
         return await _context.Customers
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .Include(x => x.SalesOrders)
+            .FirstOrDefaultAsync(x => x.Id == id && x.IsActive && !x.IsDeleted);
     }
 
 
@@ -51,9 +52,37 @@ public class CustomerRepository
     }
 
 
+    public async Task<bool> ExistsEmail(string email)
+    {
+        return await _context.Customers
+            .AnyAsync(x => x.Email == email);
+    }
+
+
+    public async Task<bool> ExistsPhoneForOtherCustomer(
+        string phone,
+        int id)
+    {
+        return await _context.Customers
+            .AnyAsync(x => x.Phone == phone && x.Id != id);
+    }
+
+
+    public async Task<bool> ExistsEmailForOtherCustomer(
+        string email,
+        int id)
+    {
+        return await _context.Customers
+            .AnyAsync(x => x.Email == email && x.Id != id);
+    }
+
+
     private IQueryable<Customer> BuildQuery(string? search)
     {
-        var query = _context.Customers.AsQueryable();
+        var query = _context.Customers
+            .AsNoTracking()
+            .Where(x => x.IsActive && !x.IsDeleted)
+            .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {

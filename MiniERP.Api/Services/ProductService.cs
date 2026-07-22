@@ -9,32 +9,22 @@ public class ProductService
 {
     private readonly ProductRepository _repository;
 
-
     public ProductService(ProductRepository repository)
     {
         _repository = repository;
     }
-
 
     public async Task<ProductResponseDto> Create(ProductCreateDto dto)
     {
         var skuExists = await _repository.ExistsSku(dto.Sku);
 
         if (skuExists)
-            throw new Exception("Product SKU already exists");
+        {
+            throw new ConflictException("Product SKU already exists");
+        }
 
-
-        var categoryExists = await _repository.CategoryExists(dto.CategoryId);
-
-        if (!categoryExists)
-            throw new Exception("Category not found");
-
-
-        var unitExists = await _repository.UnitExists(dto.UnitId);
-
-        if (!unitExists)
-            throw new Exception("Unit not found");
-
+        await EnsureCategoryCanBeUsed(dto.CategoryId);
+        await EnsureUnitCanBeUsed(dto.UnitId);
 
         var product = new Product
         {
@@ -47,13 +37,10 @@ public class ProductService
             IsActive = true
         };
 
-
         await _repository.Add(product);
-
 
         return Map(product);
     }
-
 
     public async Task<PagedResponse<ProductResponseDto>> GetAll(ProductQueryDto? query = null)
     {
@@ -84,46 +71,38 @@ public class ProductService
             pageSize);
     }
 
-
     public async Task<ProductResponseDto?> GetById(int id)
     {
         var product = await _repository.GetById(id);
 
-
         if (product == null)
+        {
             return null;
-
+        }
 
         return Map(product);
     }
-
 
     public async Task Update(int id, ProductUpdateDto dto)
     {
         var product = await _repository.GetById(id);
 
-
         if (product == null)
-            throw new Exception("Product not found");
+        {
+            throw new NotFoundException("Product not found");
+        }
 
-
-        var skuExists = await _repository.ExistsSkuForOtherProduct(dto.Sku, id);
+        var skuExists = await _repository.ExistsSkuForOtherProduct(
+            dto.Sku,
+            id);
 
         if (skuExists)
-            throw new Exception("Product SKU already exists");
+        {
+            throw new ConflictException("Product SKU already exists");
+        }
 
-
-        var categoryExists = await _repository.CategoryExists(dto.CategoryId);
-
-        if (!categoryExists)
-            throw new Exception("Category not found");
-
-
-        var unitExists = await _repository.UnitExists(dto.UnitId);
-
-        if (!unitExists)
-            throw new Exception("Unit not found");
-
+        await EnsureCategoryCanBeUsed(dto.CategoryId);
+        await EnsureUnitCanBeUsed(dto.UnitId);
 
         product.Name = dto.Name;
         product.Sku = dto.Sku;
@@ -131,24 +110,69 @@ public class ProductService
         product.SellingPrice = dto.SellingPrice;
         product.CategoryId = dto.CategoryId;
         product.UnitId = dto.UnitId;
-
+        product.UpdatedAt = DateTime.UtcNow;
 
         await _repository.Update(product);
     }
-
 
     public async Task Delete(int id)
     {
         var product = await _repository.GetById(id);
 
-
         if (product == null)
-            throw new Exception("Product not found");
+        {
+            throw new NotFoundException("Product not found");
+        }
 
+        if (HasBusinessHistory(product))
+        {
+            SoftDelete(product);
+
+            await _repository.Update(product);
+
+            return;
+        }
 
         await _repository.Delete(product);
     }
 
+    private async Task EnsureCategoryCanBeUsed(int categoryId)
+    {
+        var categoryExists = await _repository.CategoryExists(categoryId);
+
+        if (!categoryExists)
+        {
+            throw new NotFoundException("Category not found or inactive");
+        }
+    }
+
+    private async Task EnsureUnitCanBeUsed(int unitId)
+    {
+        var unitExists = await _repository.UnitExists(unitId);
+
+        if (!unitExists)
+        {
+            throw new NotFoundException("Unit not found or inactive");
+        }
+    }
+
+    private static bool HasBusinessHistory(Product product)
+    {
+        return product.Inventory != null
+            || product.PurchaseOrderItems.Any()
+            || product.SalesOrderItems.Any()
+            || product.StockTransactions.Any();
+    }
+
+    private static void SoftDelete(Product product)
+    {
+        var deletedAt = DateTime.UtcNow;
+
+        product.IsActive = false;
+        product.IsDeleted = true;
+        product.DeletedAt = deletedAt;
+        product.UpdatedAt = deletedAt;
+    }
 
     private static PagedResponse<ProductResponseDto> CreatePagedResponse(
         List<ProductResponseDto> items,
@@ -166,8 +190,7 @@ public class ProductService
         };
     }
 
-
-    private ProductResponseDto Map(Product product)
+    private static ProductResponseDto Map(Product product)
     {
         return new ProductResponseDto
         {

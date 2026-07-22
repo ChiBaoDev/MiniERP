@@ -1,3 +1,4 @@
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Suppliers;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -8,110 +9,226 @@ public class SupplierService
 {
     private readonly SupplierRepository _repository;
 
-
     public SupplierService(SupplierRepository repository)
     {
         _repository = repository;
     }
 
-
-
     public async Task<SupplierResponseDto> Create(SupplierCreateDto dto)
     {
-        if(!string.IsNullOrEmpty(dto.Phone))
-        {
-            var exists = await _repository.ExistsPhone(dto.Phone);
+        var phone = NormalizeOptional(dto.Phone);
+        var email = NormalizeOptional(dto.Email);
 
-            if(exists)
-                throw new Exception("Phone already exists");
-        }
-
+        await EnsurePhoneIsUnique(phone);
+        await EnsureEmailIsUnique(email);
 
         var supplier = new Supplier
         {
             Name = dto.Name,
-            Email = dto.Email,
-            Phone = dto.Phone,
-            Address = dto.Address
+            Email = email,
+            Phone = phone,
+            Address = NormalizeOptional(dto.Address),
+            IsActive = true
         };
 
-
         await _repository.Add(supplier);
-
 
         return Map(supplier);
     }
 
-
-
-    public async Task<List<SupplierResponseDto>> GetAll()
+    public async Task<PagedResponse<SupplierResponseDto>> GetAll(SupplierQueryDto? query = null)
     {
-        var suppliers = await _repository.GetAll();
+        query ??= new SupplierQueryDto();
 
+        var currentPage = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.Limit < 1 ? 10 : query.Limit;
+        var skip = (currentPage - 1) * pageSize;
 
-        return suppliers
+        var totalItems = await _repository.GetTotalCount(query.Search);
+        var suppliers = await _repository.GetAll(
+            query.Search,
+            skip,
+            pageSize);
+
+        var items = suppliers
             .Select(Map)
             .ToList();
+
+        return CreatePagedResponse(
+            items,
+            totalItems,
+            currentPage,
+            pageSize);
     }
-
-
 
     public async Task<SupplierResponseDto?> GetById(int id)
     {
         var supplier = await _repository.GetById(id);
 
-
-        if(supplier == null)
+        if (supplier == null)
+        {
             return null;
-
+        }
 
         return Map(supplier);
     }
-
-
 
     public async Task Update(int id, SupplierUpdateDto dto)
     {
         var supplier = await _repository.GetById(id);
 
+        if (supplier == null)
+        {
+            throw new NotFoundException("Supplier not found");
+        }
 
-        if(supplier == null)
-            throw new Exception("Supplier not found");
+        var phone = NormalizeOptional(dto.Phone);
+        var email = NormalizeOptional(dto.Email);
 
+        await EnsurePhoneIsUniqueForUpdate(
+            phone,
+            id);
+        await EnsureEmailIsUniqueForUpdate(
+            email,
+            id);
 
         supplier.Name = dto.Name;
-        supplier.Email = dto.Email;
-        supplier.Phone = dto.Phone;
-        supplier.Address = dto.Address;
-
+        supplier.Email = email;
+        supplier.Phone = phone;
+        supplier.Address = NormalizeOptional(dto.Address);
+        supplier.UpdatedAt = DateTime.UtcNow;
 
         await _repository.Update(supplier);
     }
 
-
-
-        public async Task Delete(int id)
+    public async Task Delete(int id)
     {
         var supplier = await _repository.GetById(id);
 
-
-        if(supplier == null)
-            throw new Exception("Supplier not found");
-
-
-        if(supplier.PurchaseOrders.Any())
+        if (supplier == null)
         {
-            throw new Exception(
-                "Cannot delete supplier with existing orders");
+            throw new NotFoundException("Supplier not found");
         }
 
+        if (HasPurchaseOrderHistory(supplier))
+        {
+            SoftDelete(supplier);
+
+            await _repository.Update(supplier);
+
+            return;
+        }
 
         await _repository.Delete(supplier);
     }
 
+    private async Task EnsurePhoneIsUnique(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
 
+        var exists = await _repository.ExistsPhone(phone);
 
-    private SupplierResponseDto Map(Supplier supplier)
+        if (exists)
+        {
+            throw new ConflictException("Supplier phone already exists");
+        }
+    }
+
+    private async Task EnsureEmailIsUnique(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsEmail(email);
+
+        if (exists)
+        {
+            throw new ConflictException("Supplier email already exists");
+        }
+    }
+
+    private async Task EnsurePhoneIsUniqueForUpdate(
+        string? phone,
+        int id)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsPhoneForOtherSupplier(
+            phone,
+            id);
+
+        if (exists)
+        {
+            throw new ConflictException("Supplier phone already exists");
+        }
+    }
+
+    private async Task EnsureEmailIsUniqueForUpdate(
+        string? email,
+        int id)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return;
+        }
+
+        var exists = await _repository.ExistsEmailForOtherSupplier(
+            email,
+            id);
+
+        if (exists)
+        {
+            throw new ConflictException("Supplier email already exists");
+        }
+    }
+
+    private static bool HasPurchaseOrderHistory(Supplier supplier)
+    {
+        return supplier.PurchaseOrders.Any();
+    }
+
+    private static void SoftDelete(Supplier supplier)
+    {
+        var deletedAt = DateTime.UtcNow;
+
+        supplier.IsActive = false;
+        supplier.IsDeleted = true;
+        supplier.DeletedAt = deletedAt;
+        supplier.UpdatedAt = deletedAt;
+    }
+
+    private static PagedResponse<SupplierResponseDto> CreatePagedResponse(
+        List<SupplierResponseDto> items,
+        int totalItems,
+        int currentPage,
+        int pageSize)
+    {
+        return new PagedResponse<SupplierResponseDto>
+        {
+            Items = items,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+            CurrentPage = currentPage,
+            PageSize = pageSize
+        };
+    }
+
+    private static string? NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Trim();
+    }
+
+    private static SupplierResponseDto Map(Supplier supplier)
     {
         return new SupplierResponseDto
         {
