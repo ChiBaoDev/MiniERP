@@ -6,9 +6,9 @@ namespace MiniERP.Api.Services;
 
 public class PaymentService
 {
-    private const string UnpaidStatus = "UNPAID";
-    private const string PartialStatus = "PARTIAL";
-    private const string PaidStatus = "PAID";
+    private const string UnpaidStatus = "Unpaid";
+    private const string PartialStatus = "Partial";
+    private const string PaidStatus = "Paid";
 
     private readonly PaymentRepository _repository;
 
@@ -32,18 +32,22 @@ public class PaymentService
             totalPaid,
             totalAmount);
 
+        var paymentStatus = GetPaymentStatus(
+            totalPaid + dto.Amount,
+            totalAmount);
+
+        salesOrder.PaymentStatus = paymentStatus;
+
         var payment = new Payment
         {
             SalesOrderId = dto.SalesOrderId,
             Amount = dto.Amount,
             PaymentMethod = dto.PaymentMethod,
-            PaymentDate = DateTime.UtcNow
+            PaymentDate = DateTime.UtcNow,
+            Note = dto.Note
         };
 
         var createdPayment = await _repository.Create(payment);
-        var paymentStatus = GetPaymentStatus(
-            totalPaid + dto.Amount,
-            totalAmount);
 
         return Map(
             createdPayment,
@@ -134,7 +138,9 @@ public class PaymentService
             Id = payment.Id,
             SalesOrderId = payment.SalesOrderId,
             Amount = payment.Amount,
+            PaymentMethod = payment.PaymentMethod,
             PaymentDate = payment.PaymentDate,
+            Note = payment.Note,
             PaymentStatus = paymentStatus
         };
     }

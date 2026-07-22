@@ -8,9 +8,13 @@ public class ProductResponseDto
 
     public string Sku { get; set; } = string.Empty;
 
-    public decimal Price { get; set; }
+    public decimal CostPrice { get; set; }
+
+    public decimal SellingPrice { get; set; }
 
     public int CategoryId { get; set; }
 
     public int UnitId { get; set; }
+
+    public bool IsActive { get; set; }
 }

@@ -94,11 +94,11 @@ VALUES
 -- =========================
 
 INSERT INTO products
-(name, sku, price, category_id, unit_id)
+(name, sku, cost_price, selling_price, category_id, unit_id)
 VALUES
-('Dell Laptop Inspiron', 'DL001', 15000000, 1, 1),
-('iPhone 15', 'IP15', 22000000, 2, 1),
-('Wireless Mouse', 'WM001', 500000, 3, 1);
+('Dell Laptop Inspiron', 'DL001', 14000000, 15000000, 1, 1),
+('iPhone 15', 'IP15', 21000000, 22000000, 2, 1),
+('Wireless Mouse', 'WM001', 400000, 500000, 3, 1);
 
 
 
@@ -145,10 +145,10 @@ VALUES
 -- =========================
 
 INSERT INTO sales_orders
-(customer_id, status)
+(customer_id, status, payment_status)
 VALUES
-(1,'Completed'),
-(2,'Pending');
+(1,'Completed','Paid'),
+(2,'Pending','Paid');
 
 
 
@@ -170,10 +170,10 @@ VALUES
 -- =========================
 
 INSERT INTO payments
-(sales_order_id, amount, payment_method)
+(sales_order_id, amount, payment_method, note)
 VALUES
-(1,16000000,'Cash'),
-(2,22000000,'Bank Transfer');
+(1,16000000,'Cash','Full payment for sample completed order'),
+(2,22000000,'Bank Transfer','Full payment for sample pending order');
 
 
 
@@ -182,10 +182,10 @@ VALUES
 -- =========================
 
 INSERT INTO stock_transactions
-(product_id, transaction_type, quantity)
+(product_id, transaction_type, quantity, reference_type, reference_id, stock_before, stock_after, reason)
 VALUES
-(1,'IMPORT',20),
-(2,'IMPORT',15),
-(3,'IMPORT',100),
-(1,'EXPORT',1),
-(3,'EXPORT',2);
+(1,'IMPORT',20,'OPENING_BALANCE',NULL,0,20,'Initial sample stock'),
+(2,'IMPORT',15,'OPENING_BALANCE',NULL,0,15,'Initial sample stock'),
+(3,'IMPORT',100,'OPENING_BALANCE',NULL,0,100,'Initial sample stock'),
+(1,'EXPORT',1,'SALES_ORDER',1,20,19,'Sample sales order export'),
+(3,'EXPORT',2,'SALES_ORDER',1,100,98,'Sample sales order export');

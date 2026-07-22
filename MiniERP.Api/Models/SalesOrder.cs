@@ -13,6 +13,16 @@ public partial class SalesOrder
 
     public string Status { get; set; } = null!;
 
+    public string PaymentStatus { get; set; } = "Unpaid";
+
+    public DateTime? CreatedAt { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public string? UpdatedBy { get; set; }
+
     public virtual Customer Customer { get; set; } = null!;
 
     public virtual ICollection<Payment> Payments { get; set; } = new List<Payment>();

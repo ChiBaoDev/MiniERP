@@ -60,11 +60,22 @@ CREATE TABLE customers (
     name VARCHAR(150) NOT NULL,
     phone VARCHAR(20) UNIQUE,
     email VARCHAR(150) UNIQUE,
-    address VARCHAR(255)
+    address VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP,
+    deleted_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP,
+    updated_by VARCHAR(100)
 );
 
 CREATE INDEX idx_customers_name
 ON customers(name);
+
+CREATE INDEX idx_customers_is_deleted
+ON customers(is_deleted);
 
 
 
@@ -77,8 +88,19 @@ CREATE TABLE suppliers (
     name VARCHAR(150) NOT NULL,
     phone VARCHAR(20) UNIQUE,
     email VARCHAR(150) UNIQUE,
-    address VARCHAR(255)
+    address VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP,
+    deleted_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP,
+    updated_by VARCHAR(100)
 );
+
+CREATE INDEX idx_suppliers_is_deleted
+ON suppliers(is_deleted);
 
 
 
@@ -88,8 +110,19 @@ CREATE TABLE suppliers (
 
 CREATE TABLE categories (
     id SERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE
+    name VARCHAR(100) NOT NULL UNIQUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP,
+    deleted_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP,
+    updated_by VARCHAR(100)
 );
+
+CREATE INDEX idx_categories_is_deleted
+ON categories(is_deleted);
 
 
 
@@ -99,8 +132,19 @@ CREATE TABLE categories (
 
 CREATE TABLE units (
     id SERIAL PRIMARY KEY,
-    name VARCHAR(50) NOT NULL UNIQUE
+    name VARCHAR(50) NOT NULL UNIQUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP,
+    deleted_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP,
+    updated_by VARCHAR(100)
 );
+
+CREATE INDEX idx_units_is_deleted
+ON units(is_deleted);
 
 
 
@@ -115,12 +159,36 @@ CREATE TABLE products (
 
     sku VARCHAR(50) NOT NULL UNIQUE,
 
-    price DECIMAL(18,2) NOT NULL,
+    cost_price DECIMAL(18,2) NOT NULL DEFAULT 0,
+
+    selling_price DECIMAL(18,2) NOT NULL DEFAULT 0,
 
     category_id INT NOT NULL,
 
     unit_id INT NOT NULL,
 
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+
+    deleted_at TIMESTAMP,
+
+    deleted_by VARCHAR(100),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(100),
+
+    updated_at TIMESTAMP,
+
+    updated_by VARCHAR(100),
+
+
+    CONSTRAINT ck_products_cost_price_non_negative
+        CHECK (cost_price >= 0),
+
+    CONSTRAINT ck_products_selling_price_non_negative
+        CHECK (selling_price >= 0),
 
     CONSTRAINT fk_product_category
         FOREIGN KEY(category_id)
@@ -140,6 +208,12 @@ ON products(category_id);
 CREATE INDEX idx_products_name
 ON products(name);
 
+CREATE INDEX idx_products_is_active
+ON products(is_active);
+
+CREATE INDEX idx_products_is_deleted
+ON products(is_deleted);
+
 
 
 -- =========================
@@ -152,6 +226,14 @@ CREATE TABLE inventory (
     product_id INT NOT NULL UNIQUE,
 
     quantity INT NOT NULL DEFAULT 0,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(100),
+
+    updated_at TIMESTAMP,
+
+    updated_by VARCHAR(100),
 
 
     CONSTRAINT fk_inventory_product
@@ -174,6 +256,14 @@ CREATE TABLE purchase_orders (
     order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     status VARCHAR(50) NOT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(100),
+
+    updated_at TIMESTAMP,
+
+    updated_by VARCHAR(100),
 
 
     CONSTRAINT fk_purchase_supplier
@@ -245,6 +335,16 @@ CREATE TABLE sales_orders (
 
     status VARCHAR(50) NOT NULL,
 
+    payment_status VARCHAR(50) NOT NULL DEFAULT 'Unpaid',
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(100),
+
+    updated_at TIMESTAMP,
+
+    updated_by VARCHAR(100),
+
 
     CONSTRAINT fk_sales_customer
         FOREIGN KEY(customer_id)
@@ -259,6 +359,9 @@ ON sales_orders(customer_id);
 
 CREATE INDEX idx_sales_orders_status
 ON sales_orders(status);
+
+CREATE INDEX idx_sales_orders_payment_status
+ON sales_orders(payment_status);
 
 CREATE INDEX idx_sales_orders_order_date
 ON sales_orders(order_date);
@@ -317,6 +420,16 @@ CREATE TABLE payments (
 
     payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
+    note VARCHAR(500),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(100),
+
+    updated_at TIMESTAMP,
+
+    updated_by VARCHAR(100),
+
 
     CONSTRAINT fk_payment_sales_order
         FOREIGN KEY(sales_order_id)
@@ -340,7 +453,25 @@ CREATE TABLE stock_transactions (
 
     quantity INT NOT NULL,
 
+    reference_type VARCHAR(50),
+
+    reference_id INT,
+
+    stock_before INT,
+
+    stock_after INT,
+
+    reason VARCHAR(255),
+
+    note VARCHAR(500),
+
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by VARCHAR(100),
+
+    updated_at TIMESTAMP,
+
+    updated_by VARCHAR(100),
 
 
     CONSTRAINT fk_stock_product
@@ -353,3 +484,6 @@ CREATE TABLE stock_transactions (
 
 CREATE INDEX idx_stock_transactions_product
 ON stock_transactions(product_id);
+
+CREATE INDEX idx_stock_transactions_reference
+ON stock_transactions(reference_type, reference_id);

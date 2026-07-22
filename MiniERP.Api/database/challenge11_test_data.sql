@@ -281,31 +281,33 @@ VALUES
     ('Challenge 11 CRUD Supplier', '0977111105', 'challenge11.crud.supplier@erp.test', 'Da Nang'),
     ('Challenge 11 Delete Supplier', '0977111106', 'challenge11.delete.supplier@erp.test', 'Ha Noi');
 
-INSERT INTO products (name, sku, price, category_id, unit_id)
+INSERT INTO products (name, sku, cost_price, selling_price, category_id, unit_id)
 SELECT seed.name,
        seed.sku,
-       seed.price,
+       seed.cost_price,
+       seed.selling_price,
        c.id,
        u.id
 FROM (
     VALUES
-        ('C11 Laptop Pro', 'C11-LAPTOP-PRO', 18000000.00, 'Challenge 11 Electronics', 'Challenge 11 Piece'),
-        ('C11 Wireless Mouse', 'C11-MOUSE', 450000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
-        ('C11 Mechanical Keyboard', 'C11-KEYBOARD', 850000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
-        ('C11 Monitor 27 inch', 'C11-MONITOR', 3200000.00, 'Challenge 11 Electronics', 'Challenge 11 Piece'),
-        ('C11 USB-C Hub', 'C11-USB-C-HUB', 250000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
-        ('C11 Inventory API Product', 'C11-INVENTORY-API', 100000.00, 'Challenge 11 Office Supplies', 'Challenge 11 Piece'),
-        ('C11 Purchase Order API Product', 'C11-PO-API', 150000.00, 'Challenge 11 Office Supplies', 'Challenge 11 Box'),
-        ('C11 Sales Order API Product', 'C11-SO-API', 200000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
-        ('C11 Payment API Product', 'C11-PAYMENT-API', 1000000.00, 'Challenge 11 Electronics', 'Challenge 11 Piece'),
-        ('C11 Product For Update', 'C11-UPDATE-PRODUCT', 999000.00, 'Challenge 11 CRUD Category', 'Challenge 11 CRUD Unit'),
-        ('C11 Product For Delete', 'C11-DELETE-PRODUCT', 111000.00, 'Challenge 11 CRUD Category', 'Challenge 11 CRUD Unit')
-) AS seed(name, sku, price, category_name, unit_name)
+        ('C11 Laptop Pro', 'C11-LAPTOP-PRO', 17000000.00, 18000000.00, 'Challenge 11 Electronics', 'Challenge 11 Piece'),
+        ('C11 Wireless Mouse', 'C11-MOUSE', 400000.00, 450000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
+        ('C11 Mechanical Keyboard', 'C11-KEYBOARD', 780000.00, 850000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
+        ('C11 Monitor 27 inch', 'C11-MONITOR', 3000000.00, 3200000.00, 'Challenge 11 Electronics', 'Challenge 11 Piece'),
+        ('C11 USB-C Hub', 'C11-USB-C-HUB', 200000.00, 250000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
+        ('C11 Inventory API Product', 'C11-INVENTORY-API', 80000.00, 100000.00, 'Challenge 11 Office Supplies', 'Challenge 11 Piece'),
+        ('C11 Purchase Order API Product', 'C11-PO-API', 120000.00, 150000.00, 'Challenge 11 Office Supplies', 'Challenge 11 Box'),
+        ('C11 Sales Order API Product', 'C11-SO-API', 150000.00, 200000.00, 'Challenge 11 Accessories', 'Challenge 11 Piece'),
+        ('C11 Payment API Product', 'C11-PAYMENT-API', 900000.00, 1000000.00, 'Challenge 11 Electronics', 'Challenge 11 Piece'),
+        ('C11 Product For Update', 'C11-UPDATE-PRODUCT', 800000.00, 999000.00, 'Challenge 11 CRUD Category', 'Challenge 11 CRUD Unit'),
+        ('C11 Product For Delete', 'C11-DELETE-PRODUCT', 90000.00, 111000.00, 'Challenge 11 CRUD Category', 'Challenge 11 CRUD Unit')
+) AS seed(name, sku, cost_price, selling_price, category_name, unit_name)
 JOIN categories c ON c.name = seed.category_name
 JOIN units u ON u.name = seed.unit_name
 ON CONFLICT (sku) DO UPDATE
 SET name = EXCLUDED.name,
-    price = EXCLUDED.price,
+    cost_price = EXCLUDED.cost_price,
+    selling_price = EXCLUDED.selling_price,
     category_id = EXCLUDED.category_id,
     unit_id = EXCLUDED.unit_id;
 
@@ -416,8 +418,8 @@ JOIN products p ON p.sku = 'C11-PO-API';
 
 -- Today Completed order: 1 Laptop + 2 Mouse = 18,900,000; Paid full.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '4 hours', 'Completed'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '4 hours', 'Completed', 'Paid'
     FROM customers
     WHERE email = 'challenge11.customer1@erp.test'
     RETURNING id
@@ -437,8 +439,8 @@ FROM so;
 
 -- Today Confirmed order: 3 Keyboard + 1 Monitor = 5,750,000; Paid partial 2,000,000.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '2 hours', 'Confirmed'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '2 hours', 'Confirmed', 'Partial'
     FROM customers
     WHERE email = 'challenge11.customer2@erp.test'
     RETURNING id
@@ -458,8 +460,8 @@ FROM so;
 
 -- Today Pending order: 2 Monitor = 6,400,000; should NOT count in revenue.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '1 hour', 'Pending'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '1 hour', 'Pending', 'Unpaid'
     FROM customers
     WHERE email = 'challenge11.customer3@erp.test'
     RETURNING id
@@ -471,8 +473,8 @@ JOIN products p ON p.sku = 'C11-MONITOR';
 
 -- Today Cancelled order: should NOT count in revenue.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '30 minutes', 'Cancelled'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '30 minutes', 'Cancelled', 'Unpaid'
     FROM customers
     WHERE email = 'challenge11.customer1@erp.test'
     RETURNING id
@@ -484,8 +486,8 @@ JOIN products p ON p.sku = 'C11-USB-C-HUB';
 
 -- Yesterday Completed order: 5 Mouse + 4 USB-C Hub = 3,250,000; Paid full.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '1 day', 'Completed'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '1 day', 'Completed', 'Paid'
     FROM customers
     WHERE email = 'challenge11.customer2@erp.test'
     RETURNING id
@@ -505,8 +507,8 @@ FROM so;
 
 -- 7 days ago Completed order: 1 Monitor = 3,200,000; Paid full.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '7 days', 'Completed'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '7 days', 'Completed', 'Paid'
     FROM customers
     WHERE email = 'challenge11.customer3@erp.test'
     RETURNING id
@@ -522,8 +524,8 @@ FROM so;
 
 -- Old Pending Sales Order: use this one for POST /api/sales-orders/{id}/confirm.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '3 days', 'Pending'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '3 days', 'Pending', 'Unpaid'
     FROM customers
     WHERE email = 'challenge11.sales.confirm@erp.test'
     RETURNING id
@@ -535,8 +537,8 @@ JOIN products p ON p.sku = 'C11-SO-API';
 
 -- Old Pending Sales Order: use this one for POST /api/sales-orders/{id}/cancel.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '3 days 1 hour', 'Pending'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '3 days 1 hour', 'Pending', 'Unpaid'
     FROM customers
     WHERE email = 'challenge11.sales.cancel@erp.test'
     RETURNING id
@@ -548,8 +550,8 @@ JOIN products p ON p.sku = 'C11-SO-API';
 
 -- Old Confirmed Sales Order for payment API: total = 1,000,000; paid partial = 300,000.
 WITH so AS (
-    INSERT INTO sales_orders (customer_id, order_date, status)
-    SELECT id, NOW() - INTERVAL '5 days', 'Confirmed'
+    INSERT INTO sales_orders (customer_id, order_date, status, payment_status)
+    SELECT id, NOW() - INTERVAL '5 days', 'Confirmed', 'Partial'
     FROM customers
     WHERE email = 'challenge11.payment@erp.test'
     RETURNING id

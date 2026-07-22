@@ -13,6 +13,14 @@ public partial class PurchaseOrder
 
     public string Status { get; set; } = null!;
 
+    public DateTime? CreatedAt { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public string? UpdatedBy { get; set; }
+
     public virtual ICollection<PurchaseOrderItem> PurchaseOrderItems { get; set; } = new List<PurchaseOrderItem>();
 
     public virtual Supplier Supplier { get; set; } = null!;

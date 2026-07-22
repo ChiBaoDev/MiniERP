@@ -40,9 +40,11 @@ public class ProductService
         {
             Name = dto.Name,
             Sku = dto.Sku,
-            Price = dto.Price,
+            CostPrice = dto.CostPrice,
+            SellingPrice = dto.SellingPrice,
             CategoryId = dto.CategoryId,
-            UnitId = dto.UnitId
+            UnitId = dto.UnitId,
+            IsActive = true
         };
 
 
@@ -125,7 +127,8 @@ public class ProductService
 
         product.Name = dto.Name;
         product.Sku = dto.Sku;
-        product.Price = dto.Price;
+        product.CostPrice = dto.CostPrice;
+        product.SellingPrice = dto.SellingPrice;
         product.CategoryId = dto.CategoryId;
         product.UnitId = dto.UnitId;
 
@@ -171,9 +174,11 @@ public class ProductService
             Id = product.Id,
             Name = product.Name,
             Sku = product.Sku,
-            Price = product.Price,
+            CostPrice = product.CostPrice,
+            SellingPrice = product.SellingPrice,
             CategoryId = product.CategoryId,
-            UnitId = product.UnitId
+            UnitId = product.UnitId,
+            IsActive = product.IsActive
         };
     }
 }

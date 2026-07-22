@@ -18,9 +18,19 @@ public class ProductValidator
             .WithMessage("SKU is required");
 
 
-        RuleFor(x => x.Price)
+        RuleFor(x => x.CostPrice)
+            .GreaterThanOrEqualTo(0)
+            .WithMessage("Cost price must be greater than or equal to 0");
+
+
+        RuleFor(x => x.SellingPrice)
             .GreaterThanOrEqualTo(0)
             .WithMessage("Selling price must be greater than or equal to 0");
+
+
+        RuleFor(x => x.SellingPrice)
+            .GreaterThanOrEqualTo(x => x.CostPrice)
+            .WithMessage("Selling price must be greater than or equal to cost price");
 
 
         RuleFor(x => x.CategoryId)
@@ -49,9 +59,19 @@ public class ProductUpdateValidator
             .WithMessage("SKU is required");
 
 
-        RuleFor(x => x.Price)
+        RuleFor(x => x.CostPrice)
+            .GreaterThanOrEqualTo(0)
+            .WithMessage("Cost price must be greater than or equal to 0");
+
+
+        RuleFor(x => x.SellingPrice)
             .GreaterThanOrEqualTo(0)
             .WithMessage("Selling price must be greater than or equal to 0");
+
+
+        RuleFor(x => x.SellingPrice)
+            .GreaterThanOrEqualTo(x => x.CostPrice)
+            .WithMessage("Selling price must be greater than or equal to cost price");
 
 
         RuleFor(x => x.CategoryId)

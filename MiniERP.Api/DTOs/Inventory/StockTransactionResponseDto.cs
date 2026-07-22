@@ -14,5 +14,17 @@ public class StockTransactionResponseDto
 
     public int Quantity { get; set; }
 
+    public string? ReferenceType { get; set; }
+
+    public int? ReferenceId { get; set; }
+
+    public int? StockBefore { get; set; }
+
+    public int? StockAfter { get; set; }
+
+    public string? Reason { get; set; }
+
+    public string? Note { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 }

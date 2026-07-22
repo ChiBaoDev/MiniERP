@@ -12,6 +12,8 @@ public class SalesOrderResponseDto
 
     public string Status { get; set; } = string.Empty;
 
+    public string PaymentStatus { get; set; } = string.Empty;
+
     public decimal TotalAmount { get; set; }
 
     public List<SalesOrderItemResponseDto> Items { get; set; } = new();

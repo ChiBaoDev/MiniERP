@@ -37,14 +37,14 @@ Swagger thường mở tại:
 
 Mật khẩu chung: `P@ssw0rd123`
 
-| Email | Role | Dùng để test |
-|---|---|---|
-| `admin11@erp.com` | `ADMIN` | Toàn quyền, roles, jobs, tất cả API theo policy |
-| `manager11@erp.com` | `MANAGER` | Confirm purchase/sales order, reports |
-| `accountant11@erp.com` | `ACCOUNTANT` | Payments, reports |
-| `staff11@erp.com` | `STAFF` | Inventory, tạo purchase/sales order |
-| `norole11@erp.com` | Không có role | Test login được nhưng gọi API có role sẽ bị `403` |
-| `rolechange11@erp.com` | `STAFF` ban đầu | Test đổi role bằng API admin |
+| Email                    | Role                | Dùng để test                                            |
+| ------------------------ | ------------------- | ---------------------------------------------------------- |
+| `admin11@erp.com`      | `ADMIN`           | Toàn quyền, roles, jobs, tất cả API theo policy        |
+| `manager11@erp.com`    | `MANAGER`         | Confirm purchase/sales order, reports                      |
+| `accountant11@erp.com` | `ACCOUNTANT`      | Payments, reports                                          |
+| `staff11@erp.com`      | `STAFF`           | Inventory, tạo purchase/sales order                       |
+| `norole11@erp.com`     | Không có role     | Test login được nhưng gọi API có role sẽ bị`403` |
+| `rolechange11@erp.com` | `STAFF` ban đầu | Test đổi role bằng API admin                            |
 
 ## 4. Lấy token và test request bằng nhiều công cụ
 
@@ -141,14 +141,14 @@ Authorization: Bearer {{token}}
 
 Khi không dùng Swagger, mỗi API trong file này cần nhập theo 5 phần sau:
 
-| Phần cần nhập | Nhập ở đâu trong Postman/Thunder Client | Cách điền |
-|---|---|---|
-| Method | Dropdown bên trái URL | Chọn `GET`, `POST`, `PUT`, hoặc `DELETE` đúng như tiêu đề API |
-| URL | Ô URL | Ghép `baseUrl` với endpoint, ví dụ `http://localhost:5180/api/products` |
-| Path param | Ngay trong URL | Thay `{id}`, `{productId}`, `{salesOrderId}` bằng số ID thật, ví dụ `/api/products/5` |
-| Query params | Tab `Params` hoặc viết sau dấu `?` | Ví dụ `search=C11`, `page=1`, `limit=10`; URL sẽ thành `/api/products?search=C11&page=1&limit=10` |
-| Headers | Tab `Headers` | API có body cần `Content-Type: application/json`; API cần đăng nhập cần `Authorization: Bearer <token>` |
-| Body | Tab `Body` -> `raw` -> `JSON` | Chỉ nhập với `POST`/`PUT` có body. Copy đúng JSON mẫu trong từng mục API |
+| Phần cần nhập | Nhập ở đâu trong Postman/Thunder Client | Cách điền                                                                                                      |
+| ---------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Method           | Dropdown bên trái URL                     | Chọn`GET`, `POST`, `PUT`, hoặc `DELETE` đúng như tiêu đề API                                      |
+| URL              | Ô URL                                      | Ghép`baseUrl` với endpoint, ví dụ `http://localhost:5180/api/products`                                    |
+| Path param       | Ngay trong URL                              | Thay`{id}`, `{productId}`, `{salesOrderId}` bằng số ID thật, ví dụ `/api/products/5`                 |
+| Query params     | Tab`Params` hoặc viết sau dấu `?`    | Ví dụ`search=C11`, `page=1`, `limit=10`; URL sẽ thành `/api/products?search=C11&page=1&limit=10`      |
+| Headers          | Tab`Headers`                              | API có body cần`Content-Type: application/json`; API cần đăng nhập cần `Authorization: Bearer <token>` |
+| Body             | Tab`Body` -> `raw` -> `JSON`          | Chỉ nhập với`POST`/`PUT` có body. Copy đúng JSON mẫu trong từng mục API                              |
 
 Quy tắc nhanh:
 
@@ -182,57 +182,57 @@ Ví dụ nhập một request `POST /api/products` trong Postman/Thunder Client:
 
 > Cột `Body JSON` là danh sách thuộc tính cần nhập trong tab `Body` khi API có body. Cột `Query Params` là thuộc tính nhập trong tab `Params`. Cột `Path Params` là phần cần thay trực tiếp trên URL.
 
-| API | Method | Path Params | Query Params | Body JSON cần nhập | Ghi chú |
-|---|---|---|---|---|---|
-| `/api/health` | `GET` | Không | Không | Không | Test API còn chạy không |
-| `/api/auth/register` | `POST` | Không | Không | `email` string, `password` string, `fullName` string? | Không cần token |
-| `/api/auth/login` | `POST` | Không | Không | `email` string, `password` string | Trả về `data.token` |
-| `/api/auth/profile` | `GET` | Không | Không | Không | Cần `Authorization: Bearer <token>` |
-| `/api/roles` | `GET` | Không | Không | Không | Cần token `ADMIN` |
-| `/api/users/{id}/roles` | `POST` | `id` int | Không | `role` string | `role` chỉ nên là `ADMIN`, `MANAGER`, `STAFF`, `ACCOUNTANT` |
-| `/api/categories` | `POST` | Không | Không | `name` string | Không cần token theo code hiện tại |
-| `/api/categories` | `GET` | Không | Không | Không | Lấy danh sách category và `id` |
-| `/api/categories/{id}` | `PUT` | `id` int | Không | `name` string | Thay `{id}` bằng ID thật |
-| `/api/categories/{id}` | `DELETE` | `id` int | Không | Không | Thay `{id}` bằng ID thật |
-| `/api/units` | `POST` | Không | Không | `name` string | Không cần token theo code hiện tại |
-| `/api/units` | `GET` | Không | Không | Không | Lấy danh sách unit và `id` |
-| `/api/units/{id}` | `PUT` | `id` int | Không | `name` string | Thay `{id}` bằng ID thật |
-| `/api/units/{id}` | `DELETE` | `id` int | Không | Không | Thay `{id}` bằng ID thật |
-| `/api/suppliers` | `POST` | Không | Không | `name` string, `email` string?, `phone` string?, `address` string? | `name` là chính; các field còn lại có thể bỏ nếu không test |
-| `/api/suppliers` | `GET` | Không | Không | Không | Lấy danh sách supplier và `id` |
-| `/api/suppliers/{id}` | `GET` | `id` int | Không | Không | Thay `{id}` bằng ID thật |
-| `/api/suppliers/{id}` | `PUT` | `id` int | Không | `name` string, `email` string?, `phone` string?, `address` string? | Cập nhật supplier |
-| `/api/suppliers/{id}` | `DELETE` | `id` int | Không | Không | Dùng supplier chưa bị order tham chiếu |
-| `/api/customers` | `POST` | Không | Không | `name` string, `email` string?, `phone` string?, `address` string? | Cần token role hợp lệ |
-| `/api/customers` | `GET` | Không | `search` string?, `page` int, `limit` int | Không | Ví dụ `search=Challenge&page=1&limit=10` |
-| `/api/customers/{id}` | `GET` | `id` int | Không | Không | Thay `{id}` bằng ID thật |
-| `/api/customers/{id}` | `PUT` | `id` int | Không | `name` string, `email` string?, `phone` string?, `address` string? | Cập nhật customer |
-| `/api/customers/{id}` | `DELETE` | `id` int | Không | Không | Dùng customer chưa bị order tham chiếu |
-| `/api/products` | `POST` | Không | Không | `name` string, `sku` string, `price` decimal, `categoryId` int, `unitId` int | Lấy `categoryId` từ `/api/categories`, `unitId` từ `/api/units` |
-| `/api/products` | `GET` | Không | `search` string?, `categoryId` int?, `page` int, `limit` int | Không | Có thể chỉ nhập `page=1&limit=10` |
-| `/api/products/{id}` | `GET` | `id` int | Không | Không | Thay `{id}` bằng ID thật |
-| `/api/products/{id}` | `PUT` | `id` int | Không | `name` string, `sku` string, `price` decimal, `categoryId` int, `unitId` int | Cập nhật product |
-| `/api/products/{id}` | `DELETE` | `id` int | Không | Không | Dùng product chưa bị inventory/order tham chiếu |
-| `/api/inventory/import` | `POST` | Không | Không | `productId` int, `quantity` int | Cần token `ADMIN` hoặc `STAFF` |
-| `/api/inventory/export` | `POST` | Không | Không | `productId` int, `quantity` int | `quantity` không được lớn hơn tồn kho |
-| `/api/inventory/products/{productId}` | `GET` | `productId` int | Không | Không | Thay `{productId}` bằng ID product thật |
-| `/api/inventory/transactions` | `GET` | Không | Không | Không | Xem lịch sử nhập/xuất kho |
-| `/api/purchase-orders` | `POST` | Không | Không | `supplierId` int, `items` array gồm `productId` int, `quantity` int, `price` decimal | Cần token `ADMIN` hoặc `STAFF` |
-| `/api/purchase-orders` | `GET` | Không | `status` string?, `fromDate` DateTime?, `toDate` DateTime?, `page` int, `limit` int | Không | `status` ví dụ `Pending`, `Confirmed`, `Cancelled` |
-| `/api/purchase-orders/{id}` | `GET` | `id` int | Không | Không | Thay `{id}` bằng ID purchase order thật |
-| `/api/purchase-orders/{id}/confirm` | `POST` | `id` int | Không | Không | Cần token `ADMIN` hoặc `MANAGER` |
-| `/api/purchase-orders/{id}/cancel` | `POST` | `id` int | Không | Không | Chỉ cancel order còn `Pending` |
-| `/api/sales-orders` | `POST` | Không | Không | `customerId` int, `items` array gồm `productId` int, `quantity` int, `price` decimal | Cần token `ADMIN` hoặc `STAFF` |
-| `/api/sales-orders` | `GET` | Không | `status` string?, `fromDate` DateTime?, `toDate` DateTime?, `page` int, `limit` int | Không | `status` ví dụ `Pending`, `Confirmed`, `Cancelled` |
-| `/api/sales-orders/{id}` | `GET` | `id` int | Không | Không | Thay `{id}` bằng ID sales order thật |
-| `/api/sales-orders/{id}/confirm` | `POST` | `id` int | Không | Không | Cần token `ADMIN` hoặc `MANAGER` |
-| `/api/sales-orders/{id}/cancel` | `POST` | `id` int | Không | Không | Chỉ cancel order còn `Pending` |
-| `/api/sales-orders/{salesOrderId}/payments` | `GET` | `salesOrderId` int | Không | Không | Cần token `ADMIN` hoặc `ACCOUNTANT` |
-| `/api/sales-orders/{salesOrderId}/payments` | `POST` | `salesOrderId` int | Không | `salesOrderId` int, `amount` decimal, `paymentMethod` string?, `note` string? | Body `salesOrderId` có thể để `0`, controller lấy ID từ URL |
-| `/api/reports/revenue` | `GET` | Không | `fromDate` DateTime?, `toDate` DateTime? | Không | Cần token `ADMIN`, `MANAGER`, hoặc `ACCOUNTANT` |
-| `/api/reports/inventory-low-stock` | `GET` | Không | Không | Không | Cần token `ADMIN`, `MANAGER`, hoặc `ACCOUNTANT` |
-| `/api/reports/sales/export` | `GET` | Không | `fromDate` DateTime?, `toDate` DateTime? | Không | Response là file CSV |
-| `/api/jobs/daily-summary/run` | `POST` | Không | Không | Không | Cần token `ADMIN` |
+| API                                           | Method     | Path Params          | Query Params                                                                                  | Body JSON cần nhập                                                                            | Ghi chú                                                                  |
+| --------------------------------------------- | ---------- | -------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/api/health`                               | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Test API còn chạy không                                                |
+| `/api/auth/register`                        | `POST`   | Không               | Không                                                                                        | `email` string, `password` string, `fullName` string?                                     | Không cần token                                                         |
+| `/api/auth/login`                           | `POST`   | Không               | Không                                                                                        | `email` string, `password` string                                                           | Trả về`data.token`                                                    |
+| `/api/auth/profile`                         | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Cần`Authorization: Bearer <token>`                                     |
+| `/api/roles`                                | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Cần token`ADMIN`                                                       |
+| `/api/users/{id}/roles`                     | `POST`   | `id` int           | Không                                                                                        | `role` string                                                                                 | `role` chỉ nên là `ADMIN`, `MANAGER`, `STAFF`, `ACCOUNTANT`  |
+| `/api/categories`                           | `POST`   | Không               | Không                                                                                        | `name` string                                                                                 | Không cần token theo code hiện tại                                    |
+| `/api/categories`                           | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Lấy danh sách category và`id`                                        |
+| `/api/categories/{id}`                      | `PUT`    | `id` int           | Không                                                                                        | `name` string                                                                                 | Thay`{id}` bằng ID thật                                               |
+| `/api/categories/{id}`                      | `DELETE` | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID thật                                               |
+| `/api/units`                                | `POST`   | Không               | Không                                                                                        | `name` string                                                                                 | Không cần token theo code hiện tại                                    |
+| `/api/units`                                | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Lấy danh sách unit và`id`                                            |
+| `/api/units/{id}`                           | `PUT`    | `id` int           | Không                                                                                        | `name` string                                                                                 | Thay`{id}` bằng ID thật                                               |
+| `/api/units/{id}`                           | `DELETE` | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID thật                                               |
+| `/api/suppliers`                            | `POST`   | Không               | Không                                                                                        | `name` string, `email` string?, `phone` string?, `address` string?                      | `name` là chính; các field còn lại có thể bỏ nếu không test   |
+| `/api/suppliers`                            | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Lấy danh sách supplier và`id`                                        |
+| `/api/suppliers/{id}`                       | `GET`    | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID thật                                               |
+| `/api/suppliers/{id}`                       | `PUT`    | `id` int           | Không                                                                                        | `name` string, `email` string?, `phone` string?, `address` string?                      | Cập nhật supplier                                                       |
+| `/api/suppliers/{id}`                       | `DELETE` | `id` int           | Không                                                                                        | Không                                                                                          | Dùng supplier chưa bị order tham chiếu                                |
+| `/api/customers`                            | `POST`   | Không               | Không                                                                                        | `name` string, `email` string?, `phone` string?, `address` string?                      | Cần token role hợp lệ                                                  |
+| `/api/customers`                            | `GET`    | Không               | `search` string?, `page` int, `limit` int                                               | Không                                                                                          | Ví dụ`search=Challenge&page=1&limit=10`                               |
+| `/api/customers/{id}`                       | `GET`    | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID thật                                               |
+| `/api/customers/{id}`                       | `PUT`    | `id` int           | Không                                                                                        | `name` string, `email` string?, `phone` string?, `address` string?                      | Cập nhật customer                                                       |
+| `/api/customers/{id}`                       | `DELETE` | `id` int           | Không                                                                                        | Không                                                                                          | Dùng customer chưa bị order tham chiếu                                |
+| `/api/products`                             | `POST`   | Không               | Không                                                                                        | `name` string, `sku` string, `price` decimal, `categoryId` int, `unitId` int          | Lấy`categoryId` từ `/api/categories`, `unitId` từ `/api/units` |
+| `/api/products`                             | `GET`    | Không               | `search` string?, `categoryId` int?, `page` int, `limit` int                          | Không                                                                                          | Có thể chỉ nhập`page=1&limit=10`                                    |
+| `/api/products/{id}`                        | `GET`    | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID thật                                               |
+| `/api/products/{id}`                        | `PUT`    | `id` int           | Không                                                                                        | `name` string, `sku` string, `price` decimal, `categoryId` int, `unitId` int          | Cập nhật product                                                        |
+| `/api/products/{id}`                        | `DELETE` | `id` int           | Không                                                                                        | Không                                                                                          | Dùng product chưa bị inventory/order tham chiếu                       |
+| `/api/inventory/import`                     | `POST`   | Không               | Không                                                                                        | `productId` int, `quantity` int                                                             | Cần token`ADMIN` hoặc `STAFF`                                       |
+| `/api/inventory/export`                     | `POST`   | Không               | Không                                                                                        | `productId` int, `quantity` int                                                             | `quantity` không được lớn hơn tồn kho                            |
+| `/api/inventory/products/{productId}`       | `GET`    | `productId` int    | Không                                                                                        | Không                                                                                          | Thay`{productId}` bằng ID product thật                                |
+| `/api/inventory/transactions`               | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Xem lịch sử nhập/xuất kho                                             |
+| `/api/purchase-orders`                      | `POST`   | Không               | Không                                                                                        | `supplierId` int, `items` array gồm `productId` int, `quantity` int, `price` decimal | Cần token`ADMIN` hoặc `STAFF`                                       |
+| `/api/purchase-orders`                      | `GET`    | Không               | `status` string?, `fromDate` DateTime?, `toDate` DateTime?, `page` int, `limit` int | Không                                                                                          | `status` ví dụ `Pending`, `Confirmed`, `Cancelled`              |
+| `/api/purchase-orders/{id}`                 | `GET`    | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID purchase order thật                                |
+| `/api/purchase-orders/{id}/confirm`         | `POST`   | `id` int           | Không                                                                                        | Không                                                                                          | Cần token`ADMIN` hoặc `MANAGER`                                     |
+| `/api/purchase-orders/{id}/cancel`          | `POST`   | `id` int           | Không                                                                                        | Không                                                                                          | Chỉ cancel order còn`Pending`                                         |
+| `/api/sales-orders`                         | `POST`   | Không               | Không                                                                                        | `customerId` int, `items` array gồm `productId` int, `quantity` int, `price` decimal | Cần token`ADMIN` hoặc `STAFF`                                       |
+| `/api/sales-orders`                         | `GET`    | Không               | `status` string?, `fromDate` DateTime?, `toDate` DateTime?, `page` int, `limit` int | Không                                                                                          | `status` ví dụ `Pending`, `Confirmed`, `Cancelled`              |
+| `/api/sales-orders/{id}`                    | `GET`    | `id` int           | Không                                                                                        | Không                                                                                          | Thay`{id}` bằng ID sales order thật                                   |
+| `/api/sales-orders/{id}/confirm`            | `POST`   | `id` int           | Không                                                                                        | Không                                                                                          | Cần token`ADMIN` hoặc `MANAGER`                                     |
+| `/api/sales-orders/{id}/cancel`             | `POST`   | `id` int           | Không                                                                                        | Không                                                                                          | Chỉ cancel order còn`Pending`                                         |
+| `/api/sales-orders/{salesOrderId}/payments` | `GET`    | `salesOrderId` int | Không                                                                                        | Không                                                                                          | Cần token`ADMIN` hoặc `ACCOUNTANT`                                  |
+| `/api/sales-orders/{salesOrderId}/payments` | `POST`   | `salesOrderId` int | Không                                                                                        | `salesOrderId` int, `amount` decimal, `paymentMethod` string?, `note` string?           | Body`salesOrderId` có thể để `0`, controller lấy ID từ URL      |
+| `/api/reports/revenue`                      | `GET`    | Không               | `fromDate` DateTime?, `toDate` DateTime?                                                  | Không                                                                                          | Cần token`ADMIN`, `MANAGER`, hoặc `ACCOUNTANT`                    |
+| `/api/reports/inventory-low-stock`          | `GET`    | Không               | Không                                                                                        | Không                                                                                          | Cần token`ADMIN`, `MANAGER`, hoặc `ACCOUNTANT`                    |
+| `/api/reports/sales/export`                 | `GET`    | Không               | `fromDate` DateTime?, `toDate` DateTime?                                                  | Không                                                                                          | Response là file CSV                                                     |
+| `/api/jobs/daily-summary/run`               | `POST`   | Không               | Không                                                                                        | Không                                                                                          | Cần token`ADMIN`                                                       |
 
 ### 4.8 Mẫu body copy nhanh
 
@@ -362,20 +362,20 @@ SELECT po.id, s.name, po.status, po.order_date FROM purchase_orders po JOIN supp
 
 ## 6. Quy ước role khi test
 
-| Nhóm API | Role được phép |
-|---|---|
-| `api/auth/register`, `api/auth/login` | Không cần token |
-| `api/auth/profile` | Có token hợp lệ |
-| `api/categories`, `api/units`, `api/suppliers` | Hiện tại không gắn `[Authorize]` |
-| `api/customers`, `api/products` | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
-| `api/inventory/*` | `ADMIN`, `STAFF` |
-| Tạo purchase/sales order | `ADMIN`, `STAFF` |
-| Confirm purchase/sales order | `ADMIN`, `MANAGER` |
-| Cancel purchase/sales order | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
-| Payments | `ADMIN`, `ACCOUNTANT` |
-| Roles | `ADMIN` |
-| Reports | `ADMIN`, `MANAGER`, `ACCOUNTANT` |
-| Jobs | `ADMIN` |
+| Nhóm API                                            | Role được phép                                |
+| ---------------------------------------------------- | ------------------------------------------------- |
+| `api/auth/register`, `api/auth/login`            | Không cần token                                 |
+| `api/auth/profile`                                 | Có token hợp lệ                                |
+| `api/categories`, `api/units`, `api/suppliers` | Hiện tại không gắn`[Authorize]`             |
+| `api/customers`, `api/products`                  | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
+| `api/inventory/*`                                  | `ADMIN`, `STAFF`                              |
+| Tạo purchase/sales order                            | `ADMIN`, `STAFF`                              |
+| Confirm purchase/sales order                         | `ADMIN`, `MANAGER`                            |
+| Cancel purchase/sales order                          | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
+| Payments                                             | `ADMIN`, `ACCOUNTANT`                         |
+| Roles                                                | `ADMIN`                                         |
+| Reports                                              | `ADMIN`, `MANAGER`, `ACCOUNTANT`            |
+| Jobs                                                 | `ADMIN`                                         |
 
 ## 7. Health API
 

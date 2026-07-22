@@ -11,11 +11,29 @@ public partial class Product
 
     public string Sku { get; set; } = null!;
 
-    public decimal Price { get; set; }
+    public decimal CostPrice { get; set; }
+
+    public decimal SellingPrice { get; set; }
 
     public int CategoryId { get; set; }
 
     public int UnitId { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public bool IsDeleted { get; set; }
+
+    public DateTime? DeletedAt { get; set; }
+
+    public string? DeletedBy { get; set; }
+
+    public DateTime? CreatedAt { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public string? UpdatedBy { get; set; }
 
     public virtual Category Category { get; set; } = null!;
 

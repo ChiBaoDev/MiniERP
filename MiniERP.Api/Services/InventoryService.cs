@@ -219,6 +219,12 @@ public class InventoryService
             Sku = stockTransaction.Product?.Sku ?? string.Empty,
             TransactionType = stockTransaction.TransactionType,
             Quantity = stockTransaction.Quantity,
+            ReferenceType = stockTransaction.ReferenceType,
+            ReferenceId = stockTransaction.ReferenceId,
+            StockBefore = stockTransaction.StockBefore,
+            StockAfter = stockTransaction.StockAfter,
+            Reason = stockTransaction.Reason,
+            Note = stockTransaction.Note,
             CreatedAt = stockTransaction.CreatedAt
         };
     }

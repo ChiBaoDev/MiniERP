@@ -12,6 +12,7 @@ public class SalesOrderService
     private const string PendingStatus = "Pending";
     private const string ConfirmedStatus = "Confirmed";
     private const string CancelledStatus = "Cancelled";
+    private const string UnpaidPaymentStatus = "Unpaid";
     private const string ExportTransactionType = "EXPORT_STOCK";
 
     private readonly MiniErpDbContext _context;
@@ -41,6 +42,7 @@ public class SalesOrderService
             CustomerId = dto.CustomerId,
             OrderDate = DateTime.UtcNow,
             Status = PendingStatus,
+            PaymentStatus = UnpaidPaymentStatus,
             SalesOrderItems = salesOrderItems
         };
 
@@ -238,7 +240,7 @@ public class SalesOrderService
             {
                 ProductId = item.ProductId,
                 Quantity = item.Quantity,
-                Price = products[item.ProductId].Price
+                Price = products[item.ProductId].SellingPrice
             })
             .ToList();
     }
@@ -342,6 +344,7 @@ public class SalesOrderService
             CustomerName = salesOrder.Customer?.Name ?? string.Empty,
             OrderDate = salesOrder.OrderDate,
             Status = salesOrder.Status,
+            PaymentStatus = salesOrder.PaymentStatus,
             TotalAmount = items.Sum(item => item.TotalPrice),
             Items = items
         };
