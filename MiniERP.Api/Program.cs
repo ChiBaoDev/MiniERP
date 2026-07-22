@@ -103,10 +103,16 @@ builder.Services.AddAuthorization(options =>
             "ACCOUNTANT"));
 });
 //add database
+var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (string.IsNullOrWhiteSpace(defaultConnection))
+{
+    throw new InvalidOperationException(
+        "Database connection string is not configured. Set ConnectionStrings__DefaultConnection environment variable or user secret.");
+}
+
 builder.Services.AddDbContext<MiniErpDbContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-    ));
+    options.UseNpgsql(defaultConnection));
 //add repo
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<CustomerRepository>();

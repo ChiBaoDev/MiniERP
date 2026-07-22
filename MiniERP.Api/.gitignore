@@ -31,5 +31,8 @@ Thumbs.db
 # Environment
 .env
 
+# Local planning files
+plans/
+
 # EF Core temporary files
 Migrations/*/*.cs
