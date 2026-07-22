@@ -120,7 +120,9 @@ public class ReportService
 
         try
         {
-            var today = DateTime.UtcNow.Date;
+            var today = DateTime.SpecifyKind(
+                DateTime.Today,
+                DateTimeKind.Unspecified);
             var endOfDay = today.AddDays(1).AddTicks(-1);
 
             var salesOrders = await _repository.GetSalesOrders(
