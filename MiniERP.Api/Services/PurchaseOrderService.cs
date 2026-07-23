@@ -13,7 +13,6 @@ public class PurchaseOrderService
     private readonly PurchaseOrderRepository _repository;
     private readonly InventoryRepository _inventoryRepository;
 
-
     public PurchaseOrderService(
         MiniErpDbContext context,
         PurchaseOrderRepository repository,
@@ -24,19 +23,18 @@ public class PurchaseOrderService
         _inventoryRepository = inventoryRepository;
     }
 
-
     public async Task<PurchaseOrderResponseDto> Create(PurchaseOrderCreateDto dto)
     {
         await EnsureSupplierExists(dto.SupplierId);
-        await EnsureValidItems(dto.Items);
 
+        var items = await ValidateAndMergeItems(dto.Items);
 
         var purchaseOrder = new PurchaseOrder
         {
             SupplierId = dto.SupplierId,
             OrderDate = DateTime.UtcNow,
             Status = OrderStatuses.Pending,
-            PurchaseOrderItems = dto.Items
+            PurchaseOrderItems = items
                 .Select(item => new PurchaseOrderItem
                 {
                     ProductId = item.ProductId,
@@ -46,13 +44,11 @@ public class PurchaseOrderService
                 .ToList()
         };
 
-
         var createdPurchaseOrder = await _repository.Create(purchaseOrder);
         var result = await _repository.GetById(createdPurchaseOrder.Id);
 
         return Map(result!);
     }
-
 
     public async Task<PagedResponse<PurchaseOrderResponseDto>> GetAll(PurchaseOrderQueryDto? query = null)
     {
@@ -85,68 +81,106 @@ public class PurchaseOrderService
             pageSize);
     }
 
-
     public async Task<PurchaseOrderResponseDto?> GetById(int id)
     {
         var purchaseOrder = await _repository.GetById(id);
 
         if (purchaseOrder == null)
+        {
             return null;
-
+        }
 
         return Map(purchaseOrder);
     }
 
-
     public async Task<PurchaseOrderResponseDto> Confirm(int id)
     {
-        var purchaseOrder = await GetPurchaseOrderOrThrow(id);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        EnsurePendingStatus(
-            purchaseOrder,
-            "confirm");
-
-
-        var inventories = new List<Inventory>();
-        var stockTransactions = new List<StockTransaction>();
-
-        foreach (var productGroup in purchaseOrder.PurchaseOrderItems.GroupBy(item => item.ProductId))
+        try
         {
-            var inventory = await _inventoryRepository.GetByProductId(productGroup.Key);
-            var totalQuantity = productGroup.Sum(item => item.Quantity);
+            var purchaseOrder = await GetPurchaseOrderOrThrow(id);
 
-            if (inventory == null)
+            EnsurePendingStatus(
+                purchaseOrder,
+                "confirm");
+
+            var confirmedAt = DateTime.UtcNow;
+            var statusUpdated = await _repository.TryUpdateStatus(
+                id,
+                OrderStatuses.Pending,
+                OrderStatuses.Confirmed,
+                confirmedAt);
+
+            if (!statusUpdated)
             {
-                inventory = new Inventory
+                throw new ConflictException("Purchase order has already been processed");
+            }
+
+            var productGroups = purchaseOrder.PurchaseOrderItems
+                .GroupBy(item => item.ProductId)
+                .ToList();
+
+            await EnsureProductsExist(productGroups.Select(group => group.Key));
+
+            var stockTransactions = new List<StockTransaction>();
+
+            foreach (var productGroup in productGroups)
+            {
+                var inventory = await _inventoryRepository.GetByProductIdForUpdate(productGroup.Key);
+                var totalQuantity = productGroup.Sum(item => item.Quantity);
+                var stockBefore = inventory?.Quantity ?? 0;
+                var stockAfter = stockBefore + totalQuantity;
+
+                if (inventory == null)
                 {
-                    ProductId = productGroup.Key,
-                    Quantity = totalQuantity
-                };
-            }
-            else
-            {
-                inventory.Quantity += totalQuantity;
+                    inventory = new Inventory
+                    {
+                        ProductId = productGroup.Key,
+                        Quantity = stockAfter,
+                        CreatedAt = confirmedAt,
+                        UpdatedAt = confirmedAt
+                    };
+
+                    _inventoryRepository.AddForSave(inventory);
+                }
+                else
+                {
+                    inventory.Quantity = stockAfter;
+                    inventory.UpdatedAt = confirmedAt;
+
+                    _inventoryRepository.UpdateForSave(inventory);
+                }
+
+                stockTransactions.Add(
+                    CreateStockTransaction(
+                        productGroup.Key,
+                        id,
+                        totalQuantity,
+                        stockBefore,
+                        stockAfter,
+                        confirmedAt));
             }
 
+            _inventoryRepository.AddStockTransactionsForSave(stockTransactions);
 
-            inventories.Add(inventory);
+            await _inventoryRepository.SaveChanges();
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+
+            throw;
         }
 
-        stockTransactions.AddRange(
-            purchaseOrder.PurchaseOrderItems.Select(CreateStockTransaction));
-
-        purchaseOrder.Status = OrderStatuses.Confirmed;
-
-        await SavePurchaseOrderConfirmation(
-            purchaseOrder,
-            inventories,
-            stockTransactions);
+        _context.ChangeTracker.Clear();
 
         var result = await _repository.GetById(id);
 
         return Map(result!);
     }
-
 
     public async Task<PurchaseOrderResponseDto> Cancel(int id)
     {
@@ -156,8 +190,8 @@ public class PurchaseOrderService
             purchaseOrder,
             "cancel");
 
-
         purchaseOrder.Status = OrderStatuses.Cancelled;
+        purchaseOrder.UpdatedAt = DateTime.UtcNow;
 
         await _repository.Update(purchaseOrder);
 
@@ -166,104 +200,141 @@ public class PurchaseOrderService
         return Map(result!);
     }
 
-
     private async Task<PurchaseOrder> GetPurchaseOrderOrThrow(int id)
     {
         var purchaseOrder = await _repository.GetById(id);
 
         if (purchaseOrder == null)
+        {
             throw new NotFoundException("Purchase order not found");
-
+        }
 
         return purchaseOrder;
     }
-
 
     private async Task EnsureSupplierExists(int supplierId)
     {
         var supplierExists = await _repository.SupplierExists(supplierId);
 
         if (!supplierExists)
-            throw new NotFoundException("Supplier not found");
+        {
+            throw new NotFoundException("Supplier not found or inactive");
+        }
     }
 
-
-    private async Task EnsureValidItems(List<PurchaseOrderItemCreateDto> items)
+    private async Task<List<PurchaseOrderItemCreateDto>> ValidateAndMergeItems(
+        List<PurchaseOrderItemCreateDto> items)
     {
         if (items.Count == 0)
+        {
             throw new BadRequestException("Purchase order must have at least one item");
-
+        }
 
         foreach (var item in items)
         {
-            if (item.ProductId <= 0)
-                throw new BadRequestException("Product is required");
-
-
-            var productExists = await _inventoryRepository.ProductExists(item.ProductId);
-
-            if (!productExists)
-                throw new NotFoundException("Product not found");
-
-
-            if (item.Quantity <= 0)
-                throw new BadRequestException("Quantity must be greater than 0");
-
-
-            if (item.Price < 0)
-                throw new BadRequestException("UnitPrice must be greater than or equal to 0");
+            EnsureValidItem(item);
         }
+
+        await EnsureProductsExist(items.Select(item => item.ProductId));
+
+        return MergeDuplicateItems(items);
     }
 
-
-    private async Task SavePurchaseOrderConfirmation(
-        PurchaseOrder purchaseOrder,
-        List<Inventory> inventories,
-        List<StockTransaction> stockTransactions)
+    private async Task EnsureProductsExist(IEnumerable<int> productIds)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var distinctProductIds = productIds
+            .Distinct()
+            .ToList();
 
-        try
-        {
-            foreach (var inventory in inventories)
-            {
-                if (inventory.Id == 0)
-                    await _inventoryRepository.Add(inventory);
-                else
-                    await _inventoryRepository.Update(inventory);
-            }
+        var existingProductIds = await _repository.GetActiveProductIds(distinctProductIds);
+        var missingProductIds = distinctProductIds
+            .Except(existingProductIds)
+            .ToList();
 
-            await _inventoryRepository.AddStockTransactions(stockTransactions);
-            await _repository.Update(purchaseOrder);
-            await transaction.CommitAsync();
-        }
-        catch
+        if (missingProductIds.Count > 0)
         {
-            await transaction.RollbackAsync();
-            throw;
+            throw new NotFoundException(
+                $"Product(s) not found or inactive: {string.Join(", ", missingProductIds)}");
         }
     }
 
+    private static void EnsureValidItem(PurchaseOrderItemCreateDto item)
+    {
+        if (item.ProductId <= 0)
+        {
+            throw new BadRequestException("Product is required");
+        }
 
-    private void EnsurePendingStatus(
+        if (item.Quantity <= 0)
+        {
+            throw new BadRequestException("Quantity must be greater than 0");
+        }
+
+        if (item.Price < 0)
+        {
+            throw new BadRequestException("UnitPrice must be greater than or equal to 0");
+        }
+    }
+
+    private static List<PurchaseOrderItemCreateDto> MergeDuplicateItems(
+        List<PurchaseOrderItemCreateDto> items)
+    {
+        return items
+            .GroupBy(item => item.ProductId)
+            .Select(group =>
+            {
+                var prices = group
+                    .Select(item => item.Price)
+                    .Distinct()
+                    .ToList();
+
+                if (prices.Count > 1)
+                {
+                    throw new BadRequestException(
+                        $"Duplicate product {group.Key} must use the same purchase price");
+                }
+
+                return new PurchaseOrderItemCreateDto
+                {
+                    ProductId = group.Key,
+                    Quantity = group.Sum(item => item.Quantity),
+                    Price = prices[0]
+                };
+            })
+            .ToList();
+    }
+
+    private static void EnsurePendingStatus(
         PurchaseOrder purchaseOrder,
         string action)
     {
         if (purchaseOrder.Status != OrderStatuses.Pending)
+        {
             throw new ConflictException($"Purchase order must be pending to {action}");
+        }
     }
 
-
-    private StockTransaction CreateStockTransaction(PurchaseOrderItem item)
+    private static StockTransaction CreateStockTransaction(
+        int productId,
+        int purchaseOrderId,
+        int quantity,
+        int stockBefore,
+        int stockAfter,
+        DateTime createdAt)
     {
         return new StockTransaction
         {
-            ProductId = item.ProductId,
+            ProductId = productId,
             TransactionType = StockTransactionTypes.ImportStock,
-            Quantity = item.Quantity
+            Quantity = quantity,
+            ReferenceType = StockReferenceTypes.PurchaseOrder,
+            ReferenceId = purchaseOrderId,
+            StockBefore = stockBefore,
+            StockAfter = stockAfter,
+            Reason = $"Purchase order #{purchaseOrderId} confirmed",
+            CreatedAt = createdAt
         };
     }
-
 
     private static PagedResponse<PurchaseOrderResponseDto> CreatePagedResponse(
         List<PurchaseOrderResponseDto> items,
@@ -281,8 +352,7 @@ public class PurchaseOrderService
         };
     }
 
-
-    private PurchaseOrderResponseDto Map(PurchaseOrder purchaseOrder)
+    private static PurchaseOrderResponseDto Map(PurchaseOrder purchaseOrder)
     {
         var items = purchaseOrder.PurchaseOrderItems
             .Select(Map)
@@ -300,8 +370,7 @@ public class PurchaseOrderService
         };
     }
 
-
-    private PurchaseOrderItemResponseDto Map(PurchaseOrderItem item)
+    private static PurchaseOrderItemResponseDto Map(PurchaseOrderItem item)
     {
         return new PurchaseOrderItemResponseDto
         {

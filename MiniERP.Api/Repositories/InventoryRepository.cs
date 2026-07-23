@@ -61,6 +61,11 @@ public class InventoryRepository
         _context.StockTransactions.Add(stockTransaction);
     }
 
+    public void AddStockTransactionsForSave(List<StockTransaction> stockTransactions)
+    {
+        _context.StockTransactions.AddRange(stockTransactions);
+    }
+
     public async Task SaveChanges()
     {
         await _context.SaveChangesAsync();
