@@ -1,0 +1,38 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider
+.idea/
+
+# NuGet
+*.nupkg
+packages/
+.nuget/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Database local
+*.db
+*.sqlite
+
+# Environment
+.env
+
+# Local planning files
+plans/
+
+# EF Core temporary files
+Migrations/*/*.cs
