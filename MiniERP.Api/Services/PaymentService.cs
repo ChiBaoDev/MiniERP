@@ -1,4 +1,6 @@
+using Microsoft.EntityFrameworkCore;
 using MiniERP.Api.Common;
+using MiniERP.Api.Data;
 using MiniERP.Api.DTOs.Payments;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -7,11 +9,15 @@ namespace MiniERP.Api.Services;
 
 public class PaymentService
 {
+    private readonly MiniErpDbContext _context;
     private readonly PaymentRepository _repository;
 
 
-    public PaymentService(PaymentRepository repository)
+    public PaymentService(
+        MiniErpDbContext context,
+        PaymentRepository repository)
     {
+        _context = context;
         _repository = repository;
     }
 
@@ -20,35 +26,60 @@ public class PaymentService
     {
         EnsurePositiveAmount(dto.Amount);
 
-        var salesOrder = await GetSalesOrderOrThrow(dto.SalesOrderId);
-        var totalAmount = CalculateTotalAmount(salesOrder);
-        var totalPaid = salesOrder.Payments.Sum(x => x.Amount);
+        var paymentMethod = NormalizePaymentMethod(dto.PaymentMethod);
+        var note = NormalizeOptional(dto.Note);
 
-        EnsurePaymentDoesNotExceedTotal(
-            dto.Amount,
-            totalPaid,
-            totalAmount);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        var paymentStatus = GetPaymentStatus(
-            totalPaid + dto.Amount,
-            totalAmount);
-
-        salesOrder.PaymentStatus = paymentStatus;
-
-        var payment = new Payment
+        try
         {
-            SalesOrderId = dto.SalesOrderId,
-            Amount = dto.Amount,
-            PaymentMethod = dto.PaymentMethod,
-            PaymentDate = DateTime.UtcNow,
-            Note = dto.Note
-        };
+            var salesOrder = await GetSalesOrderForUpdateOrThrow(dto.SalesOrderId);
 
-        var createdPayment = await _repository.Create(payment);
+            EnsureSalesOrderCanBePaid(salesOrder);
 
-        return Map(
-            createdPayment,
-            paymentStatus);
+            var totalAmount = CalculateTotalAmount(salesOrder);
+            var totalPaid = salesOrder.Payments.Sum(x => x.Amount);
+
+            EnsurePaymentDoesNotExceedTotal(
+                dto.Amount,
+                totalPaid,
+                totalAmount);
+
+            var paidAfterPayment = totalPaid + dto.Amount;
+            var paymentStatus = GetPaymentStatus(
+                paidAfterPayment,
+                totalAmount);
+            var paidAt = DateTime.UtcNow;
+
+            salesOrder.PaymentStatus = paymentStatus;
+            salesOrder.UpdatedAt = paidAt;
+
+            var payment = new Payment
+            {
+                SalesOrderId = dto.SalesOrderId,
+                Amount = dto.Amount,
+                PaymentMethod = paymentMethod,
+                PaymentDate = paidAt,
+                Note = note,
+                CreatedAt = paidAt
+            };
+
+            _repository.AddForSave(payment);
+
+            await _repository.SaveChanges();
+            await transaction.CommitAsync();
+
+            return Map(
+                payment,
+                paymentStatus);
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+
+            throw;
+        }
     }
 
 
@@ -88,14 +119,37 @@ public class PaymentService
     }
 
 
-    private void EnsurePositiveAmount(decimal amount)
+    private async Task<SalesOrder> GetSalesOrderForUpdateOrThrow(int salesOrderId)
+    {
+        var salesOrder = await _repository.GetSalesOrderForUpdate(salesOrderId);
+
+        if (salesOrder == null)
+            throw new NotFoundException("Sales order not found");
+
+        return salesOrder;
+    }
+
+
+    private static void EnsurePositiveAmount(decimal amount)
     {
         if (amount <= 0)
             throw new BadRequestException("Payment amount must be greater than 0");
     }
 
 
-    private void EnsurePaymentDoesNotExceedTotal(
+    private static void EnsureSalesOrderCanBePaid(SalesOrder salesOrder)
+    {
+        if (salesOrder.Status == OrderStatuses.Confirmed
+            || salesOrder.Status == OrderStatuses.Completed)
+        {
+            return;
+        }
+
+        throw new ConflictException("Only confirmed or completed sales orders can be paid");
+    }
+
+
+    private static void EnsurePaymentDoesNotExceedTotal(
         decimal amount,
         decimal totalPaid,
         decimal totalAmount)
@@ -105,14 +159,14 @@ public class PaymentService
     }
 
 
-    private decimal CalculateTotalAmount(SalesOrder salesOrder)
+    private static decimal CalculateTotalAmount(SalesOrder salesOrder)
     {
         return salesOrder.SalesOrderItems
             .Sum(item => item.Quantity * item.Price);
     }
 
 
-    private string GetPaymentStatus(
+    private static string GetPaymentStatus(
         decimal totalPaid,
         decimal totalAmount)
     {
@@ -126,7 +180,42 @@ public class PaymentService
     }
 
 
-    private PaymentResponseDto Map(
+    private static string NormalizePaymentMethod(string? paymentMethod)
+    {
+        if (string.IsNullOrWhiteSpace(paymentMethod))
+            throw new BadRequestException("Payment method is required");
+
+        var normalized = paymentMethod.Trim();
+
+        if (string.Equals(
+            normalized,
+            PaymentMethods.Cash,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return PaymentMethods.Cash;
+        }
+
+        if (string.Equals(
+            normalized,
+            PaymentMethods.BankTransfer,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return PaymentMethods.BankTransfer;
+        }
+
+        throw new BadRequestException("Payment method must be Cash or Bank Transfer");
+    }
+
+
+    private static string? NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Trim();
+    }
+
+
+    private static PaymentResponseDto Map(
         Payment payment,
         string paymentStatus)
     {
