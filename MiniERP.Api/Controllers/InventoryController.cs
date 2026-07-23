@@ -13,12 +13,10 @@ public class InventoryController : ControllerBase
 {
     private readonly InventoryService _service;
 
-
     public InventoryController(InventoryService service)
     {
         _service = service;
     }
-
 
     // POST: api/inventory/import
     [HttpPost("import")]
@@ -26,12 +24,10 @@ public class InventoryController : ControllerBase
     {
         var result = await _service.Import(dto);
 
-
         return Ok(ApiResponse.Ok(
             result,
             "Inventory imported successfully"));
     }
-
 
     // POST: api/inventory/export
     [HttpPost("export")]
@@ -39,12 +35,10 @@ public class InventoryController : ControllerBase
     {
         var result = await _service.Export(dto);
 
-
         return Ok(ApiResponse.Ok(
             result,
             "Inventory exported successfully"));
     }
-
 
     // GET: api/inventory/products/{productId}
     [HttpGet("products/{productId}")]
@@ -52,22 +46,20 @@ public class InventoryController : ControllerBase
     {
         var result = await _service.GetByProductId(productId);
 
-
         if (result == null)
+        {
             return NotFound(ApiResponse.Fail(
                 "Inventory not found"));
-
+        }
 
         return Ok(ApiResponse.Ok(result));
     }
 
-
     // GET: api/inventory/transactions
     [HttpGet("transactions")]
-    public async Task<IActionResult> GetStockTransactions()
+    public async Task<IActionResult> GetStockTransactions([FromQuery] StockTransactionQueryDto query)
     {
-        var result = await _service.GetStockTransactions();
-
+        var result = await _service.GetStockTransactions(query);
 
         return Ok(ApiResponse.Ok(result));
     }
