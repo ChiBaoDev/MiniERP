@@ -79,8 +79,12 @@ public class InventoryService
     {
         query ??= new StockTransactionQueryDto();
 
-        var currentPage = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.Limit < 1 ? 10 : query.Limit;
+        var currentPage = query.Page < PaginationDefaults.DefaultPage
+            ? PaginationDefaults.DefaultPage
+            : query.Page;
+        var pageSize = query.Limit < 1
+            ? PaginationDefaults.DefaultPageSize
+            : Math.Min(query.Limit, PaginationDefaults.MaxPageSize);
         var skip = (currentPage - 1) * pageSize;
         var transactionType = NormalizeOptional(query.TransactionType);
 

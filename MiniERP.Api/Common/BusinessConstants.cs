@@ -34,3 +34,10 @@ public static class PaymentMethods
     public const string Cash = "Cash";
     public const string BankTransfer = "Bank Transfer";
 }
+
+public static class PaginationDefaults
+{
+    public const int DefaultPage = 1;
+    public const int DefaultPageSize = 10;
+    public const int MaxPageSize = 100;
+}

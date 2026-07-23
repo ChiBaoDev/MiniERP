@@ -40,8 +40,12 @@ public class CustomerService
     {
         query ??= new CustomerQueryDto();
 
-        var currentPage = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.Limit < 1 ? 10 : query.Limit;
+        var currentPage = query.Page < PaginationDefaults.DefaultPage
+            ? PaginationDefaults.DefaultPage
+            : query.Page;
+        var pageSize = query.Limit < 1
+            ? PaginationDefaults.DefaultPageSize
+            : Math.Min(query.Limit, PaginationDefaults.MaxPageSize);
         var skip = (currentPage - 1) * pageSize;
 
         var totalItems = await _repository.GetTotalCount(query.Search);

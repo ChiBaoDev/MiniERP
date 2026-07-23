@@ -70,8 +70,8 @@ public class StockTransactionQueryValidator
             .WithMessage("Page must be greater than 0");
 
         RuleFor(x => x.Limit)
-            .InclusiveBetween(1, 100)
-            .WithMessage("Limit must be between 1 and 100");
+            .InclusiveBetween(1, PaginationDefaults.MaxPageSize)
+            .WithMessage($"Limit must be between 1 and {PaginationDefaults.MaxPageSize}");
 
         RuleFor(x => x)
             .Must(x => !x.FromDate.HasValue
