@@ -8,12 +8,10 @@ public class SalesOrderRepository
 {
     private readonly MiniErpDbContext _context;
 
-
     public SalesOrderRepository(MiniErpDbContext context)
     {
         _context = context;
     }
-
 
     public async Task<SalesOrder> Create(SalesOrder salesOrder)
     {
@@ -23,7 +21,6 @@ public class SalesOrderRepository
 
         return salesOrder;
     }
-
 
     public async Task<List<SalesOrder>> GetAll(
         string? status = null,
@@ -45,7 +42,6 @@ public class SalesOrderRepository
         return await query.ToListAsync();
     }
 
-
     public async Task<int> GetTotalCount(
         string? status = null,
         DateTime? fromDate = null,
@@ -58,7 +54,6 @@ public class SalesOrderRepository
             .CountAsync();
     }
 
-
     public async Task<SalesOrder?> GetById(int id)
     {
         return await _context.SalesOrders
@@ -68,6 +63,53 @@ public class SalesOrderRepository
             .FirstOrDefaultAsync(x => x.Id == id);
     }
 
+    public async Task<Product?> GetProduct(int productId)
+    {
+        return await _context.Products
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x =>
+                x.Id == productId
+                && x.IsActive
+                && !x.IsDeleted);
+    }
+
+    public async Task<List<Product>> GetActiveProducts(List<int> productIds)
+    {
+        return await _context.Products
+            .AsNoTracking()
+            .Where(x =>
+                productIds.Contains(x.Id)
+                && x.IsActive
+                && !x.IsDeleted)
+            .ToListAsync();
+    }
+
+    public async Task<List<int>> GetActiveProductIds(List<int> productIds)
+    {
+        return await _context.Products
+            .AsNoTracking()
+            .Where(x =>
+                productIds.Contains(x.Id)
+                && x.IsActive
+                && !x.IsDeleted)
+            .Select(x => x.Id)
+            .ToListAsync();
+    }
+
+    public async Task<bool> TryUpdateStatus(
+        int id,
+        string currentStatus,
+        string nextStatus,
+        DateTime updatedAt)
+    {
+        var affectedRows = await _context.SalesOrders
+            .Where(x => x.Id == id && x.Status == currentStatus)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.Status, nextStatus)
+                .SetProperty(x => x.UpdatedAt, updatedAt));
+
+        return affectedRows == 1;
+    }
 
     private IQueryable<SalesOrder> BuildQuery(
         string? status,
@@ -75,6 +117,7 @@ public class SalesOrderRepository
         DateTime? toDate)
     {
         var query = _context.SalesOrders
+            .AsNoTracking()
             .Include(x => x.Customer)
             .Include(x => x.SalesOrderItems)
                 .ThenInclude(x => x.Product)
@@ -104,7 +147,6 @@ public class SalesOrderRepository
         return query.OrderByDescending(x => x.OrderDate);
     }
 
-
     private static IQueryable<SalesOrder> ApplyPagination(
         IQueryable<SalesOrder> query,
         int? skip,
@@ -123,14 +165,12 @@ public class SalesOrderRepository
         return query;
     }
 
-
     public async Task Update(SalesOrder salesOrder)
     {
         _context.SalesOrders.Update(salesOrder);
 
         await _context.SaveChangesAsync();
     }
-
 
     public async Task UpdateItems(
         SalesOrder salesOrder,
@@ -143,25 +183,19 @@ public class SalesOrderRepository
         await _context.SaveChangesAsync();
     }
 
-
     public async Task<bool> CustomerExists(int customerId)
     {
         return await _context.Customers
-            .AnyAsync(x => x.Id == customerId);
+            .AnyAsync(x => x.Id == customerId && x.IsActive && !x.IsDeleted);
     }
-
-
-    public async Task<Product?> GetProduct(int productId)
-    {
-        return await _context.Products
-            .FirstOrDefaultAsync(x => x.Id == productId);
-    }
-
 
     public async Task<Inventory?> GetInventory(int productId)
     {
         return await _context.Inventories
             .Include(x => x.Product)
-            .FirstOrDefaultAsync(x => x.ProductId == productId);
+            .FirstOrDefaultAsync(x =>
+                x.ProductId == productId
+                && x.Product.IsActive
+                && !x.Product.IsDeleted);
     }
 }

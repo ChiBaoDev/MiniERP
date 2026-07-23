@@ -13,7 +13,6 @@ public class SalesOrderService
     private readonly SalesOrderRepository _repository;
     private readonly InventoryRepository _inventoryRepository;
 
-
     public SalesOrderService(
         MiniErpDbContext context,
         SalesOrderRepository repository,
@@ -23,7 +22,6 @@ public class SalesOrderService
         _repository = repository;
         _inventoryRepository = inventoryRepository;
     }
-
 
     public async Task<SalesOrderResponseDto> Create(SalesOrderCreateDto dto)
     {
@@ -45,7 +43,6 @@ public class SalesOrderService
 
         return Map(result!);
     }
-
 
     public async Task<PagedResponse<SalesOrderResponseDto>> GetAll(SalesOrderQueryDto? query = null)
     {
@@ -78,69 +75,96 @@ public class SalesOrderService
             pageSize);
     }
 
-
     public async Task<SalesOrderResponseDto?> GetById(int id)
     {
         var salesOrder = await _repository.GetById(id);
 
         if (salesOrder == null)
+        {
             return null;
+        }
 
         return Map(salesOrder);
     }
 
-
     public async Task<SalesOrderResponseDto> Confirm(int id)
     {
-        var salesOrder = await GetSalesOrderOrThrow(id);
-
-        EnsurePendingStatus(
-            salesOrder,
-            "confirm");
-
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         try
         {
-            var inventories = new List<Inventory>();
-            var stockTransactions = new List<StockTransaction>();
+            var salesOrder = await GetSalesOrderOrThrow(id);
 
-            foreach (var productGroup in salesOrder.SalesOrderItems.GroupBy(item => item.ProductId))
+            EnsurePendingStatus(
+                salesOrder,
+                "confirm");
+
+            var confirmedAt = DateTime.UtcNow;
+            var statusUpdated = await _repository.TryUpdateStatus(
+                id,
+                OrderStatuses.Pending,
+                OrderStatuses.Confirmed,
+                confirmedAt);
+
+            if (!statusUpdated)
             {
-                var inventory = await GetInventoryOrThrow(productGroup.Key);
-                var totalQuantity = productGroup.Sum(item => item.Quantity);
-
-                EnsureEnoughInventory(
-                    inventory,
-                    totalQuantity);
-
-                inventory.Quantity -= totalQuantity;
-                inventories.Add(inventory);
+                throw new ConflictException("Sales order has already been processed");
             }
 
-            stockTransactions.AddRange(
-                salesOrder.SalesOrderItems.Select(CreateStockTransaction));
+            var productGroups = salesOrder.SalesOrderItems
+                .GroupBy(item => item.ProductId)
+                .ToList();
 
-            salesOrder.Status = OrderStatuses.Confirmed;
+            await EnsureProductsExist(productGroups.Select(group => group.Key));
 
-            await SaveSalesOrderConfirmation(
-                salesOrder,
-                inventories,
-                stockTransactions);
+            var stockTransactions = new List<StockTransaction>();
 
+            foreach (var productGroup in productGroups)
+            {
+                var inventory = await GetInventoryForUpdateOrThrow(productGroup.Key);
+                var totalQuantity = productGroup.Sum(item => item.Quantity);
+                var stockBefore = inventory.Quantity;
+                var stockAfter = stockBefore - totalQuantity;
+
+                EnsureEnoughInventory(
+                    productGroup.Key,
+                    stockBefore,
+                    totalQuantity);
+
+                inventory.Quantity = stockAfter;
+                inventory.UpdatedAt = confirmedAt;
+
+                _inventoryRepository.UpdateForSave(inventory);
+
+                stockTransactions.Add(
+                    CreateStockTransaction(
+                        productGroup.Key,
+                        id,
+                        totalQuantity,
+                        stockBefore,
+                        stockAfter,
+                        confirmedAt));
+            }
+
+            _inventoryRepository.AddStockTransactionsForSave(stockTransactions);
+
+            await _inventoryRepository.SaveChanges();
             await transaction.CommitAsync();
         }
         catch
         {
             await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+
             throw;
         }
+
+        _context.ChangeTracker.Clear();
 
         var result = await _repository.GetById(id);
 
         return Map(result!);
     }
-
 
     public async Task<SalesOrderResponseDto> Cancel(int id)
     {
@@ -150,163 +174,192 @@ public class SalesOrderService
             salesOrder,
             "cancel");
 
-        salesOrder.Status = OrderStatuses.Cancelled;
+        var cancelledAt = DateTime.UtcNow;
+        var statusUpdated = await _repository.TryUpdateStatus(
+            id,
+            OrderStatuses.Pending,
+            OrderStatuses.Cancelled,
+            cancelledAt);
 
-        await _repository.Update(salesOrder);
+        if (!statusUpdated)
+        {
+            throw new ConflictException("Sales order has already been processed");
+        }
+
+        _context.ChangeTracker.Clear();
 
         var result = await _repository.GetById(id);
 
         return Map(result!);
     }
 
-
-    private async Task SaveSalesOrderConfirmation(
-        SalesOrder salesOrder,
-        List<Inventory> inventories,
-        List<StockTransaction> stockTransactions)
-    {
-        foreach (var inventory in inventories)
-        {
-            await _inventoryRepository.Update(inventory);
-        }
-
-        await _inventoryRepository.AddStockTransactions(stockTransactions);
-        await _repository.Update(salesOrder);
-    }
-
-
     private async Task<SalesOrder> GetSalesOrderOrThrow(int id)
     {
         var salesOrder = await _repository.GetById(id);
 
         if (salesOrder == null)
+        {
             throw new NotFoundException("Sales order not found");
+        }
 
         return salesOrder;
     }
-
 
     private async Task EnsureCustomerExists(int customerId)
     {
         var customerExists = await _repository.CustomerExists(customerId);
 
         if (!customerExists)
-            throw new NotFoundException("Customer not found");
+        {
+            throw new NotFoundException("Customer not found or inactive");
+        }
     }
-
 
     private async Task<List<SalesOrderItem>> BuildSalesOrderItems(List<SalesOrderItemCreateDto> items)
     {
-        if (items.Count == 0)
-            throw new BadRequestException("Sales order must have at least one item");
+        var mergedItems = MergeDuplicateItems(items);
+        var productIds = mergedItems
+            .Select(item => item.ProductId)
+            .ToList();
 
-        foreach (var item in items)
+        await EnsureProductsExist(productIds);
+
+        var products = await _repository.GetActiveProducts(productIds);
+        var productsById = products.ToDictionary(product => product.Id);
+        var inventories = await _inventoryRepository.GetByProductIds(productIds);
+        var inventoriesByProductId = inventories.ToDictionary(inventory => inventory.ProductId);
+
+        foreach (var item in mergedItems)
         {
-            if (item.ProductId <= 0)
-                throw new BadRequestException("Product is required");
-
-            if (item.Quantity <= 0)
-                throw new BadRequestException("Quantity must be greater than 0");
-        }
-
-        var products = new Dictionary<int, Product>();
-
-        foreach (var productGroup in items.GroupBy(item => item.ProductId))
-        {
-            var product = await GetProductOrThrow(productGroup.Key);
-
-            EnsureProductIsActive(product);
-
-            var inventory = await GetInventoryOrThrow(productGroup.Key);
-            var totalQuantity = productGroup.Sum(item => item.Quantity);
+            if (!inventoriesByProductId.TryGetValue(item.ProductId, out var inventory))
+            {
+                throw new NotFoundException($"Inventory not found for product {item.ProductId}");
+            }
 
             EnsureEnoughInventory(
-                inventory,
-                totalQuantity);
-
-            products.Add(
-                productGroup.Key,
-                product);
+                item.ProductId,
+                inventory.Quantity,
+                item.Quantity);
         }
 
-        return items
+        return mergedItems
             .Select(item => new SalesOrderItem
             {
                 ProductId = item.ProductId,
                 Quantity = item.Quantity,
-                Price = products[item.ProductId].SellingPrice
+                Price = productsById[item.ProductId].SellingPrice
             })
             .ToList();
     }
 
-
-    private async Task<Product> GetProductOrThrow(int productId)
+    private async Task EnsureProductsExist(IEnumerable<int> productIds)
     {
-        var product = await _repository.GetProduct(productId);
+        var distinctProductIds = productIds
+            .Distinct()
+            .ToList();
 
-        if (product == null)
-            throw new NotFoundException("Product not found");
+        var existingProductIds = await _repository.GetActiveProductIds(distinctProductIds);
+        var missingProductIds = distinctProductIds
+            .Except(existingProductIds)
+            .ToList();
 
-        return product;
+        if (missingProductIds.Count > 0)
+        {
+            throw new NotFoundException(
+                $"Product(s) not found or inactive: {string.Join(", ", missingProductIds)}");
+        }
     }
 
-
-    private async Task<Inventory> GetInventoryOrThrow(int productId)
+    private async Task<Inventory> GetInventoryForUpdateOrThrow(int productId)
     {
-        var inventory = await _inventoryRepository.GetByProductId(productId);
+        var inventory = await _inventoryRepository.GetByProductIdForUpdate(productId);
 
         if (inventory == null)
-            throw new NotFoundException("Inventory not found");
+        {
+            throw new NotFoundException($"Inventory not found for product {productId}");
+        }
 
         return inventory;
     }
 
-
-    private void EnsureProductIsActive(Product product)
+    private static List<SalesOrderItemCreateDto> MergeDuplicateItems(List<SalesOrderItemCreateDto> items)
     {
-        var activeProperty = product.GetType().GetProperty("IsActive")
-            ?? product.GetType().GetProperty("Active");
-
-        if (activeProperty == null)
-            return;
-
-        if (activeProperty.PropertyType == typeof(bool)
-            && activeProperty.GetValue(product) is bool isActive
-            && !isActive)
+        if (items.Count == 0)
         {
-            throw new ConflictException("Product is not active");
+            throw new BadRequestException("Sales order must have at least one item");
+        }
+
+        foreach (var item in items)
+        {
+            EnsureValidItem(item);
+        }
+
+        return items
+            .GroupBy(item => item.ProductId)
+            .Select(group => new SalesOrderItemCreateDto
+            {
+                ProductId = group.Key,
+                Quantity = group.Sum(item => item.Quantity)
+            })
+            .ToList();
+    }
+
+    private static void EnsureValidItem(SalesOrderItemCreateDto item)
+    {
+        if (item.ProductId <= 0)
+        {
+            throw new BadRequestException("Product is required");
+        }
+
+        if (item.Quantity <= 0)
+        {
+            throw new BadRequestException("Quantity must be greater than 0");
         }
     }
 
-
-    private void EnsureEnoughInventory(
-        Inventory inventory,
-        int quantity)
+    private static void EnsureEnoughInventory(
+        int productId,
+        int currentQuantity,
+        int requiredQuantity)
     {
-        if (inventory.Quantity < quantity)
-            throw new BadRequestException("Not enough inventory");
+        if (currentQuantity < requiredQuantity)
+        {
+            throw new BadRequestException(
+                $"Not enough inventory for product {productId}");
+        }
     }
 
-
-    private void EnsurePendingStatus(
+    private static void EnsurePendingStatus(
         SalesOrder salesOrder,
         string action)
     {
         if (salesOrder.Status != OrderStatuses.Pending)
+        {
             throw new ConflictException($"Sales order must be pending to {action}");
+        }
     }
 
-
-    private StockTransaction CreateStockTransaction(SalesOrderItem item)
+    private static StockTransaction CreateStockTransaction(
+        int productId,
+        int salesOrderId,
+        int quantity,
+        int stockBefore,
+        int stockAfter,
+        DateTime createdAt)
     {
         return new StockTransaction
         {
-            ProductId = item.ProductId,
+            ProductId = productId,
             TransactionType = StockTransactionTypes.ExportStock,
-            Quantity = item.Quantity
+            Quantity = quantity,
+            ReferenceType = StockReferenceTypes.SalesOrder,
+            ReferenceId = salesOrderId,
+            StockBefore = stockBefore,
+            StockAfter = stockAfter,
+            Reason = $"Sales order #{salesOrderId} confirmed",
+            CreatedAt = createdAt
         };
     }
-
 
     private static PagedResponse<SalesOrderResponseDto> CreatePagedResponse(
         List<SalesOrderResponseDto> items,
@@ -324,8 +377,7 @@ public class SalesOrderService
         };
     }
 
-
-    private SalesOrderResponseDto Map(SalesOrder salesOrder)
+    private static SalesOrderResponseDto Map(SalesOrder salesOrder)
     {
         var items = salesOrder.SalesOrderItems
             .Select(Map)
@@ -344,8 +396,7 @@ public class SalesOrderService
         };
     }
 
-
-    private SalesOrderItemResponseDto Map(SalesOrderItem item)
+    private static SalesOrderItemResponseDto Map(SalesOrderItem item)
     {
         return new SalesOrderItemResponseDto
         {

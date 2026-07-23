@@ -33,6 +33,18 @@ public class InventoryRepository
                 && !x.Product.IsDeleted);
     }
 
+    public async Task<List<Inventory>> GetByProductIds(List<int> productIds)
+    {
+        return await _context.Inventories
+            .AsNoTracking()
+            .Include(x => x.Product)
+            .Where(x =>
+                productIds.Contains(x.ProductId)
+                && x.Product.IsActive
+                && !x.Product.IsDeleted)
+            .ToListAsync();
+    }
+
     public async Task<Inventory?> GetByProductIdForUpdate(int productId)
     {
         return await _context.Inventories

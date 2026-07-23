@@ -1,6 +1,5 @@
 using FluentValidation;
 using MiniERP.Api.DTOs.SalesOrders;
-using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
 
 namespace MiniERP.Api.Validators;
@@ -10,7 +9,6 @@ public class SalesOrderValidator
 {
     private readonly SalesOrderRepository _salesOrderRepository;
     private readonly InventoryRepository _inventoryRepository;
-
 
     public SalesOrderValidator(
         SalesOrderRepository salesOrderRepository,
@@ -24,17 +22,14 @@ public class SalesOrderValidator
             .GreaterThan(0)
             .WithMessage("Customer is required")
             .MustAsync(CustomerExists)
-            .WithMessage("Customer not found");
-
+            .WithMessage("Customer not found or inactive");
 
         RuleFor(x => x.Items)
             .NotEmpty()
             .WithMessage("Sales order must have at least one item");
 
-
         RuleForEach(x => x.Items)
             .SetValidator(new SalesOrderItemValidator(_salesOrderRepository));
-
 
         RuleFor(x => x.Items)
             .MustAsync(HaveEnoughInventory)
@@ -44,7 +39,6 @@ public class SalesOrderValidator
             .WithMessage("Not enough inventory");
     }
 
-
     private async Task<bool> CustomerExists(
         int customerId,
         CancellationToken cancellationToken)
@@ -52,25 +46,33 @@ public class SalesOrderValidator
         return await _salesOrderRepository.CustomerExists(customerId);
     }
 
-
     private async Task<bool> HaveEnoughInventory(
         List<SalesOrderItemCreateDto> items,
         CancellationToken cancellationToken)
     {
-        foreach (var productGroup in items.GroupBy(item => item.ProductId))
+        var productGroups = items
+            .GroupBy(item => item.ProductId)
+            .ToList();
+        var productIds = productGroups
+            .Select(group => group.Key)
+            .ToList();
+        var inventories = await _inventoryRepository.GetByProductIds(productIds);
+        var inventoriesByProductId = inventories.ToDictionary(inventory => inventory.ProductId);
+
+        foreach (var productGroup in productGroups)
         {
-            var inventory = await _inventoryRepository.GetByProductId(productGroup.Key);
-
-            if (inventory == null)
+            if (!inventoriesByProductId.TryGetValue(productGroup.Key, out var inventory))
+            {
                 return false;
-
+            }
 
             var totalQuantity = productGroup.Sum(item => item.Quantity);
 
             if (inventory.Quantity < totalQuantity)
+            {
                 return false;
+            }
         }
-
 
         return true;
     }
@@ -81,7 +83,6 @@ public class SalesOrderItemValidator
 {
     private readonly SalesOrderRepository _salesOrderRepository;
 
-
     public SalesOrderItemValidator(SalesOrderRepository salesOrderRepository)
     {
         _salesOrderRepository = salesOrderRepository;
@@ -91,14 +92,12 @@ public class SalesOrderItemValidator
             .GreaterThan(0)
             .WithMessage("Product is required")
             .MustAsync(ProductExistsAndActive)
-            .WithMessage("Product not found or not active");
-
+            .WithMessage("Product not found or inactive");
 
         RuleFor(x => x.Quantity)
             .GreaterThan(0)
             .WithMessage("Quantity must be greater than 0");
     }
-
 
     private async Task<bool> ProductExistsAndActive(
         int productId,
@@ -106,27 +105,6 @@ public class SalesOrderItemValidator
     {
         var product = await _salesOrderRepository.GetProduct(productId);
 
-        if (product == null)
-            return false;
-
-
-        return IsActive(product);
-    }
-
-
-    private bool IsActive(Product product)
-    {
-        var activeProperty = product.GetType().GetProperty("IsActive")
-            ?? product.GetType().GetProperty("Active");
-
-        if (activeProperty == null)
-            return true;
-
-
-        if (activeProperty.PropertyType != typeof(bool))
-            return true;
-
-
-        return activeProperty.GetValue(product) is bool isActive && isActive;
+        return product != null;
     }
 }
