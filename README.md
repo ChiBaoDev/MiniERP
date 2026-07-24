@@ -1,45 +1,105 @@
 # MiniERP Backend API
 
-MiniERP is a backend Web API project built with ASP.NET Core for the VietProDev Backend Challenge roadmap. The project focuses on authentication, master data, inventory, purchase orders, sales orders, payments, reporting, and daily summary job simulation.
+MiniERP Backend API là dự án Web API cho bài VietProDev .NET Backend Challenge. Dự án mô phỏng phần backend của một hệ thống ERP nhỏ, tập trung vào quản lý master data, tồn kho, đơn mua hàng, đơn bán hàng, thanh toán, phân quyền, báo cáo và job tổng hợp hằng ngày.
 
-## Technologies
+## Mục lục
 
-- ASP.NET Core 9 Web API
-- C#
-- Entity Framework Core
-- PostgreSQL with Npgsql
-- FluentValidation
-- JWT Bearer Authentication
-- Swagger / OpenAPI
+- [Giới thiệu project](#giới-thiệu-project)
+- [Công nghệ sử dụng](#công-nghệ-sử-dụng)
+- [Cấu trúc project](#cấu-trúc-project)
+- [Cấu hình runtime](#cấu-hình-runtime)
+- [Cách chạy local](#cách-chạy-local)
+- [Cách chạy Docker](#cách-chạy-docker)
+- [Database design](#database-design)
+- [API document](#api-document)
+- [Purchase order flow](#purchase-order-flow)
+- [Sales order flow](#sales-order-flow)
+- [Transaction handling](#transaction-handling)
+- [Role & permission](#role--permission)
+- [Report/background job](#reportbackground-job)
+- [Dữ liệu test](#dữ-liệu-test)
+- [Repo hygiene](#repo-hygiene)
 
-## Project Structure
+## Giới thiệu project
+
+MiniERP Backend API cung cấp các chức năng chính:
+
+- Đăng ký, đăng nhập, lấy profile bằng JWT.
+- Quản lý role và gán role cho user.
+- Quản lý customers, suppliers, categories, units, products.
+- Quản lý inventory import/export và lịch sử stock transactions.
+- Quản lý purchase orders: tạo, xem danh sách, xem chi tiết, confirm, cancel.
+- Quản lý sales orders: tạo, xem danh sách, xem chi tiết, confirm, cancel.
+- Quản lý payments theo sales order.
+- Báo cáo revenue, low-stock inventory, export sales CSV.
+- Job tổng hợp số liệu hằng ngày.
+
+Mục tiêu của project là thể hiện backend flow thực tế: validation, business rules, database transaction, role-based authorization, error handling thống nhất và Docker deployment.
+
+## Công nghệ sử dụng
+
+- ASP.NET Core 9 Web API.
+- C#.
+- Entity Framework Core.
+- PostgreSQL.
+- Npgsql Entity Framework Core Provider.
+- FluentValidation.
+- JWT Bearer Authentication.
+- Swagger/OpenAPI.
+- Docker.
+- Docker Compose.
+
+## Cấu trúc project
 
 ```text
 BackendChallenge/
 ├── README.md
+├── docker-compose.yml
 └── MiniERP.Api/
     ├── Common/
     ├── Controllers/
     ├── Data/
     ├── database/
+    ├── docs/
     ├── DTOs/
     ├── Middleware/
     ├── Models/
     ├── Repositories/
     ├── Services/
-    └── Validators/
+    ├── Validators/
+    ├── Dockerfile
+    ├── .dockerignore
+    └── MiniERP.Api.csproj
 ```
 
-## Configuration
+Ý nghĩa các thư mục chính:
 
-The API intentionally does not keep local secrets in `appsettings.json`.
+| Thư mục | Vai trò |
+|---|---|
+| `Common/` | Response wrapper, exception type, business constants, pagination response. |
+| `Controllers/` | REST API endpoints. |
+| `Data/` | EF Core DbContext và mapping database. |
+| `database/` | SQL schema, seed data, upgrade script, index script. |
+| `docs/` | API guide, Swagger document, database analysis, ERD. |
+| `DTOs/` | Request/response models cho API. |
+| `Middleware/` | Global exception middleware. |
+| `Models/` | Entity models mapping với database tables. |
+| `Repositories/` | Data access layer. |
+| `Services/` | Business logic layer. |
+| `Validators/` | FluentValidation validators. |
 
-Required runtime configuration:
+## Cấu hình runtime
 
-- `ConnectionStrings:DefaultConnection`
-- `Jwt:Key`
+Project không lưu secret thật trong `appsettings.json`.
 
-The non-secret JWT metadata is kept in `MiniERP.Api/appsettings.json`:
+Các cấu hình bắt buộc khi chạy app:
+
+| Key | Ý nghĩa |
+|---|---|
+| `ConnectionStrings:DefaultConnection` | PostgreSQL connection string. |
+| `Jwt:Key` | Secret key dùng để ký JWT. |
+
+Thông tin JWT không nhạy cảm được giữ trong `MiniERP.Api/appsettings.json`:
 
 ```json
 {
@@ -51,11 +111,45 @@ The non-secret JWT metadata is kept in `MiniERP.Api/appsettings.json`:
 }
 ```
 
-If either the database connection string or JWT key is missing, the application fails fast at startup with a clear configuration error.
+Nếu thiếu connection string hoặc JWT key, app sẽ fail fast khi startup để tránh chạy sai cấu hình.
 
-### Option 1: Configure with user secrets for local development
+## Cách chạy local
 
-Run these commands from the `MiniERP.Api` project folder:
+### Yêu cầu local
+
+- Cài .NET SDK 9.
+- Cài PostgreSQL local.
+- Tạo database tên `MiniERP`.
+
+### Tạo database local
+
+Tạo database `MiniERP` trong PostgreSQL local, sau đó chạy script schema:
+
+```powershell
+psql -U postgres -d MiniERP -f .\MiniERP.Api\database\init.sql
+```
+
+Chạy thêm index script:
+
+```powershell
+psql -U postgres -d MiniERP -f .\MiniERP.Api\database\add_indexes.sql
+```
+
+Seed dữ liệu test đầy đủ:
+
+```powershell
+psql -U postgres -d MiniERP -f .\MiniERP.Api\database\challenge11_test_data.sql
+```
+
+Nếu đang có database cũ theo schema cũ, có thể chạy upgrade script:
+
+```powershell
+psql -U postgres -d MiniERP -f .\MiniERP.Api\database\commit2_upgrade_existing_db.sql
+```
+
+### Cấu hình local bằng user secrets
+
+Chạy trong thư mục `MiniERP.Api`:
 
 ```powershell
 dotnet user-secrets init
@@ -63,38 +157,16 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Po
 dotnet user-secrets set "Jwt:Key" "your-local-development-jwt-secret-key-at-least-32-characters"
 ```
 
-### Option 2: Configure with environment variables
-
-PowerShell example:
+Hoặc dùng environment variables bằng PowerShell:
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=MiniERP;Username=postgres;Password=your-local-password"
 $env:Jwt__Key="your-local-development-jwt-secret-key-at-least-32-characters"
 ```
 
-## Database Setup
+### Build và run local
 
-Create a PostgreSQL database named `MiniERP`, then run the initialization script:
-
-```text
-MiniERP.Api/database/init.sql
-```
-
-For an existing local database created before the mentor-review fix branch, run the upgrade script instead of recreating the database:
-
-```text
-MiniERP.Api/database/commit2_upgrade_existing_db.sql
-```
-
-Optional index helper script for query/search/filter performance:
-
-```text
-MiniERP.Api/database/add_indexes.sql
-```
-
-## Run Project
-
-From the repository root:
+Chạy từ root project:
 
 ```powershell
 dotnet restore .\MiniERP.Api\MiniERP.Api.csproj
@@ -102,7 +174,7 @@ dotnet build .\MiniERP.Api\MiniERP.Api.csproj
 dotnet run --project .\MiniERP.Api\MiniERP.Api.csproj
 ```
 
-Or from the API project folder:
+Hoặc chạy từ thư mục `MiniERP.Api`:
 
 ```powershell
 dotnet restore
@@ -110,14 +182,14 @@ dotnet build
 dotnet run
 ```
 
-Swagger URLs after startup:
+Sau khi app chạy, mở Swagger theo URL mà terminal hiển thị, thường là:
 
 ```text
 https://localhost:{port}/swagger
 http://localhost:{port}/swagger
 ```
 
-Health check endpoint:
+Health check:
 
 ```http
 GET /api/health
@@ -132,344 +204,501 @@ Expected response:
 }
 ```
 
-## Authentication and Authorization
+## Cách chạy Docker
 
-The API uses JWT Bearer authentication and role-based authorization policies.
+Project đã có Docker setup gồm:
 
-| Policy                 | Roles                                             |
-| ---------------------- | ------------------------------------------------- |
-| `AdminOnly`          | `ADMIN`                                         |
-| `StaffAccess`        | `ADMIN`, `STAFF`                              |
-| `ManagerAccess`      | `ADMIN`, `MANAGER`                            |
-| `AccountantAccess`   | `ADMIN`, `ACCOUNTANT`                         |
-| `AuthenticatedRoles` | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
+- `MiniERP.Api/Dockerfile`: build, publish và chạy API bằng .NET runtime image.
+- `MiniERP.Api/.dockerignore`: loại bỏ `bin/`, `obj/` và file local khỏi Docker build context.
+- `docker-compose.yml`: chạy PostgreSQL container và API container.
 
-Main auth endpoints:
+### Docker services
 
-| Method   | Endpoint               | Description                       |
-| -------- | ---------------------- | --------------------------------- |
-| `POST` | `/api/auth/register` | Register a user                   |
-| `POST` | `/api/auth/login`    | Login and receive JWT token       |
-| `GET`  | `/api/auth/profile`  | Get current authenticated profile |
+| Service | Vai trò |
+|---|---|
+| `postgres` | PostgreSQL container dùng image `postgres:16`. |
+| `minierp-api` | ASP.NET Core API container được build từ `MiniERP.Api/Dockerfile`. |
 
-## Core API Areas
+### Cách Docker Compose khởi tạo database
 
-| Area            | Endpoints                                     |
-| --------------- | --------------------------------------------- |
-| Customers       | `/api/customers`                            |
-| Suppliers       | `/api/suppliers`                            |
-| Categories      | `/api/categories`                           |
-| Units           | `/api/units`                                |
-| Products        | `/api/products`                             |
-| Inventory       | `/api/inventory`                            |
-| Purchase Orders | `/api/purchase-orders`                      |
-| Sales Orders    | `/api/sales-orders`                         |
-| Payments        | `/api/sales-orders/{salesOrderId}/payments` |
-| Reports         | `/api/reports/*`                            |
-| Jobs            | `/api/jobs/daily-summary/run`               |
+Khi PostgreSQL volume mới/rỗng, Compose mount các script vào `/docker-entrypoint-initdb.d/` để PostgreSQL tự chạy theo thứ tự:
 
-## Sales Order Confirm Transaction
+1. `MiniERP.Api/database/init.sql`: tạo schema và table.
+2. `MiniERP.Api/database/add_indexes.sql`: tạo thêm index.
+3. `MiniERP.Api/database/challenge11_test_data.sql`: seed data test đầy đủ.
 
-When confirming a sales order, the system uses an EF Core database transaction so inventory deduction, stock transaction creation, and order status update are atomic.
+Lưu ý: PostgreSQL chỉ tự chạy các file trong `/docker-entrypoint-initdb.d/` khi volume database chưa tồn tại. Nếu volume đã có dữ liệu, các script này không tự chạy lại.
 
-```text
-Begin Transaction
-        │
-Validate sales order status and active products
-        │
-Lock inventory row with SELECT ... FOR UPDATE
-        │
-Deduct inventory
-        │
-Insert stock transaction with reference and stock balance
-        │
-Conditionally update order status
-        │
-Commit
-```
+### Chạy Docker lần đầu
 
-If any step fails, the transaction is rolled back:
-
-```text
-Rollback everything
-```
-
-This means no partial data is saved. Inventory, stock transactions, and order status are either all updated successfully or all reverted.
-
-## Purchase Order Confirm Transaction
-
-Purchase order confirmation follows the same atomic pattern:
-
-```text
-Begin Transaction
-        │
-Validate pending status and active products
-        │
-Conditionally update order status
-        │
-Lock or create inventory rows
-        │
-Increase inventory
-        │
-Insert stock transactions with purchase order reference
-        │
-Commit
-```
-
-Duplicate purchase order items for the same product are merged. If duplicate rows use different prices, validation rejects the request.
-
-## Payment Transaction
-
-Payment creation is transactional and status-aware:
-
-```text
-Begin Transaction
-        │
-Lock sales order row with SELECT ... FOR UPDATE
-        │
-Validate sales order is Confirmed or Completed
-        │
-Recalculate total paid inside the transaction
-        │
-Reject overpayment
-        │
-Insert payment
-        │
-Update sales order payment status
-        │
-Commit
-```
-
-Payment status values:
-
-| Status      | Meaning                                                   |
-| ----------- | --------------------------------------------------------- |
-| `Unpaid`  | No payment has been recorded                              |
-| `Partial` | Total paid is greater than zero and less than order total |
-| `Paid`    | Total paid equals order total                             |
-
-Allowed payment methods:
-
-- `Cash`
-- `Bank Transfer`
-
-Concurrent overpayment protection is handled by locking the sales order row and recalculating the paid amount before insert.
-
-## Business Rule Notes
-
-- Pending purchase orders and sales orders can be cancelled.
-- Confirmed purchase orders and confirmed sales orders are not cancelled in this version because reversing them requires explicit inventory reversal rules.
-- Product delete uses soft delete when the product has inventory, purchase order items, sales order items, or stock transactions.
-- Customer and supplier delete uses soft delete when there is related order history.
-- Categories and units with product references are soft-deleted instead of hard-deleted.
-
-## Mentor Review Fix Summary
-
-This branch fixes the mentor feedback for Challenges 0-9 while keeping changes split into small reviewable commits.
-
-### Already implemented before this fix branch
-
-These items already existed in the project and were preserved:
-
-- Global exception middleware for consistent error responses.
-- Unique constraint handling for duplicate database values.
-- Basic JWT authentication and role-based authorization.
-- Login response includes role information.
-- Basic pagination/listing for product, customer, purchase order, and sales order APIs.
-- Basic inventory import/export and order confirmation flows.
-- Reports and daily summary job simulation for the later challenge scope.
-
-### Fixed in this branch
-
-| Challenge   | Fix summary                                                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| Challenge 0 | Repository hygiene, local plan ignore rule, safer configuration posture                                               |
-| Challenge 1 | Externalized connection string/JWT secret, audit fields, schema upgrade script, stock transaction balance fields      |
-| Challenge 2 | Master data duplicate/not-found/conflict errors, soft delete/inactive filtering, supplier pagination/search           |
-| Challenge 3 | Product cost/selling price model, active category/unit validation, soft delete for referenced product data            |
-| Challenge 4 | Inventory transaction traceability, stock before/after, reason/note, stock transaction filters, row locking           |
-| Challenge 5 | Common constants/custom exception model and consistent authorization/error behavior foundation                        |
-| Challenge 6 | Purchase order duplicate item handling, atomic confirm, double-confirm protection, stock references                   |
-| Challenge 7 | Sales order atomic confirm, oversell/double-confirm protection, explicit product active checks, stock references      |
-| Challenge 8 | Payment transaction, persisted payment status, method validation, note persistence, concurrent overpayment protection |
-| Challenge 9 | Query validators, max pagination limit, date range validation, no-tracking query review, index script polish          |
-
-## Manual Test Evidence Checklist
-
-Use this checklist after configuring the database and secrets.
-
-### 1. Project startup
+Mở Docker Desktop, sau đó chạy tại root project:
 
 ```powershell
-dotnet build .\MiniERP.Api\MiniERP.Api.csproj
-dotnet run --project .\MiniERP.Api\MiniERP.Api.csproj
+docker compose up --build
 ```
 
-Expected:
+Swagger Docker URL:
 
-- Build succeeds with `0 Error(s)`.
-- Application starts after user secrets or environment variables are configured.
-- Swagger is available at `/swagger`.
-- `GET /api/health` returns success.
-
-### 2. Authentication
-
-Test:
-
-```http
-POST /api/auth/register
-POST /api/auth/login
-GET /api/auth/profile
+```text
+http://localhost:8080/swagger
 ```
 
-Expected:
+### Chạy Docker ở background
 
-- Register succeeds for a new email.
-- Duplicate email is rejected.
-- Login returns JWT token and role information.
-- Profile requires a valid bearer token.
-
-### 3. Master data APIs
-
-Test list/search/pagination:
-
-```http
-GET /api/customers?search=test&page=1&limit=10
-GET /api/suppliers?search=test&page=1&limit=10
-GET /api/products?search=test&page=1&limit=10
+```powershell
+docker compose up -d --build
 ```
 
-Expected:
+### Dừng Docker
 
-- Response uses consistent pagination metadata.
-- `limit` greater than `100` is rejected by validation.
-- Soft-deleted or inactive rows are not returned in normal list results.
-
-Test duplicate handling:
-
-```http
-POST /api/customers
-POST /api/suppliers
-POST /api/products
+```powershell
+docker compose down
 ```
 
-Expected:
+### Reset database Docker từ đầu
 
-- Duplicate customer phone/email returns conflict.
-- Duplicate supplier phone/email returns conflict.
-- Duplicate product SKU returns conflict.
+Cẩn thận: lệnh này xoá volume database và mất dữ liệu Docker database hiện tại.
 
-### 4. Inventory APIs
-
-Test:
-
-```http
-POST /api/inventory/import
-POST /api/inventory/export
-GET /api/inventory/transactions?productId=1&page=1&limit=10
+```powershell
+docker compose down -v
+docker compose up --build
 ```
 
-Expected:
+### Kiểm tra container
 
-- Import increases stock and writes stock transaction.
-- Export decreases stock only when inventory remains non-negative.
-- Stock transactions include reference type, stock before, stock after, reason, and note.
-- Date range filter rejects `fromDate` greater than `toDate`.
+```powershell
+docker ps
+```
 
-### 5. Purchase order APIs
+Kỳ vọng có 2 container running:
 
-Test:
+- `minierp-api`.
+- `minierp-postgres`.
+
+### Vào PostgreSQL container
+
+```powershell
+docker exec -it minierp-postgres psql -U minierp -d minierp
+```
+
+Kiểm tra tables trong `psql`:
+
+```sql
+\dt
+```
+
+Thoát `psql`:
+
+```sql
+\q
+```
+
+### Xem logs
+
+```powershell
+docker compose logs -f minierp-api
+docker compose logs -f postgres
+```
+
+## Database design
+
+Database dùng PostgreSQL và được thiết kế quanh các nhóm nghiệp vụ chính.
+
+### Nhóm authentication/authorization
+
+| Table | Ý nghĩa |
+|---|---|
+| `users` | Lưu user, email, password hash, full name, created time. |
+| `roles` | Lưu role hệ thống. |
+| `user_roles` | Bảng many-to-many giữa users và roles. |
+
+### Nhóm master data
+
+| Table | Ý nghĩa |
+|---|---|
+| `customers` | Khách hàng. |
+| `suppliers` | Nhà cung cấp. |
+| `categories` | Danh mục sản phẩm. |
+| `units` | Đơn vị tính. |
+| `products` | Sản phẩm, SKU, cost price, selling price, category, unit. |
+
+Các bảng master data có hỗ trợ audit fields và soft delete fields như `is_active`, `is_deleted`, `created_at`, `updated_at`, `deleted_at` tuỳ bảng.
+
+### Nhóm inventory
+
+| Table | Ý nghĩa |
+|---|---|
+| `inventory` | Số lượng tồn kho hiện tại theo product. |
+| `stock_transactions` | Lịch sử nhập/xuất kho, stock before/after, reference type/id, reason, note. |
+
+### Nhóm purchase order
+
+| Table | Ý nghĩa |
+|---|---|
+| `purchase_orders` | Header đơn mua hàng. |
+| `purchase_order_items` | Chi tiết sản phẩm trong đơn mua hàng. |
+
+### Nhóm sales order/payment
+
+| Table | Ý nghĩa |
+|---|---|
+| `sales_orders` | Header đơn bán hàng, status và payment status. |
+| `sales_order_items` | Chi tiết sản phẩm trong đơn bán hàng. |
+| `payments` | Thanh toán theo sales order. |
+
+### Database scripts
+
+| File | Mục đích |
+|---|---|
+| `MiniERP.Api/database/init.sql` | Tạo schema chính. |
+| `MiniERP.Api/database/add_indexes.sql` | Bổ sung indexes cho filter/search/report. |
+| `MiniERP.Api/database/challenge11_test_data.sql` | Seed data test đầy đủ cho API hiện tại. |
+| `MiniERP.Api/database/sample_data.sql` | Dữ liệu mẫu cơ bản. |
+| `MiniERP.Api/database/commit2_upgrade_existing_db.sql` | Upgrade database cũ lên schema mới. |
+
+ERD và phân tích database nằm trong:
+
+- `MiniERP.Api/docs/erd.png`.
+- `MiniERP.Api/docs/database_analysis.md`.
+
+## API document
+
+Swagger UI chạy tại:
+
+- Local: `https://localhost:{port}/swagger` hoặc `http://localhost:{port}/swagger`.
+- Docker: `http://localhost:8080/swagger`.
+
+Tài liệu API có sẵn trong project:
+
+- `MiniERP.Api/docs/swagger.md`.
+- `MiniERP.Api/docs/swagger-challenge-02.json`.
+- `MiniERP.Api/docs/api-test-guide.md`.
+
+### API groups
+
+| Nhóm API | Endpoint chính | Mô tả |
+|---|---|---|
+| Health | `GET /api/health` | Kiểm tra API đang chạy. |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/profile` | Đăng ký, đăng nhập, profile. |
+| Roles | `GET /api/roles`, `POST /api/users/{id}/roles` | Xem role, gán role. |
+| Customers | `/api/customers` | CRUD khách hàng. |
+| Suppliers | `/api/suppliers` | CRUD nhà cung cấp. |
+| Categories | `/api/categories` | CRUD danh mục. |
+| Units | `/api/units` | CRUD đơn vị tính. |
+| Products | `/api/products` | CRUD sản phẩm. |
+| Inventory | `/api/inventory` | Import/export kho, xem tồn kho, xem stock transactions. |
+| Purchase Orders | `/api/purchase-orders` | Tạo, xem, confirm, cancel đơn mua. |
+| Sales Orders | `/api/sales-orders` | Tạo, xem, confirm, cancel đơn bán. |
+| Payments | `/api/sales-orders/{salesOrderId}/payments` | Tạo và xem thanh toán. |
+| Reports | `/api/reports` | Revenue, low stock, sales export. |
+| Jobs | `/api/jobs/daily-summary/run` | Chạy daily summary job thủ công. |
+
+## Purchase order flow
+
+Purchase order dùng cho nghiệp vụ nhập hàng từ supplier.
+
+### Tạo purchase order
+
+Endpoint:
 
 ```http
 POST /api/purchase-orders
+```
+
+Luồng xử lý:
+
+1. Kiểm tra supplier tồn tại và còn active.
+2. Kiểm tra danh sách items không rỗng.
+3. Kiểm tra product tồn tại và còn active.
+4. Merge duplicate product items nếu cùng giá nhập.
+5. Reject duplicate product nếu cùng product nhưng khác giá nhập.
+6. Tạo purchase order với status `Pending`.
+
+### Confirm purchase order
+
+Endpoint:
+
+```http
 POST /api/purchase-orders/{id}/confirm
+```
+
+Luồng xử lý:
+
+1. Bắt đầu database transaction.
+2. Kiểm tra purchase order tồn tại.
+3. Chỉ cho confirm nếu status đang là `Pending`.
+4. Update status từ `Pending` sang `Confirmed` bằng conditional update để chống double confirm.
+5. Group items theo product.
+6. Lock hoặc tạo inventory row theo product.
+7. Tăng inventory quantity.
+8. Ghi stock transaction loại `IMPORT_STOCK`, reference type `PURCHASE_ORDER`.
+9. Commit transaction.
+10. Nếu lỗi ở bất kỳ bước nào thì rollback.
+
+### Cancel purchase order
+
+Endpoint:
+
+```http
 POST /api/purchase-orders/{id}/cancel
 ```
 
-Expected:
+Chỉ purchase order đang `Pending` mới được cancel. Confirmed purchase order không được cancel trong version này vì cần rule đảo kho rõ ràng.
 
-- Duplicate items for the same product are merged when price is the same.
-- Duplicate items with different prices are rejected.
-- Confirm changes status from `Pending` to `Confirmed` once.
-- Re-confirming the same purchase order returns conflict.
-- Confirm increases inventory and writes stock transactions referencing the purchase order.
-- Only pending purchase orders can be cancelled.
+## Sales order flow
 
-### 6. Sales order APIs
+Sales order dùng cho nghiệp vụ bán hàng cho customer.
 
-Test:
+### Tạo sales order
+
+Endpoint:
 
 ```http
 POST /api/sales-orders
+```
+
+Luồng xử lý:
+
+1. Kiểm tra customer tồn tại và còn active.
+2. Kiểm tra danh sách items không rỗng.
+3. Merge duplicate product items.
+4. Kiểm tra product tồn tại và còn active.
+5. Kiểm tra inventory hiện tại đủ hàng.
+6. Lấy selling price từ database product, không tin giá từ client.
+7. Tạo sales order với status `Pending` và payment status `Unpaid`.
+
+### Confirm sales order
+
+Endpoint:
+
+```http
 POST /api/sales-orders/{id}/confirm
+```
+
+Luồng xử lý:
+
+1. Bắt đầu database transaction.
+2. Kiểm tra sales order tồn tại.
+3. Chỉ cho confirm nếu status đang là `Pending`.
+4. Update status từ `Pending` sang `Confirmed` bằng conditional update để chống double confirm.
+5. Group items theo product.
+6. Lock inventory row bằng query update-safe.
+7. Kiểm tra tồn kho đủ hàng ngay trong transaction.
+8. Trừ inventory quantity.
+9. Ghi stock transaction loại `EXPORT_STOCK`, reference type `SALES_ORDER`.
+10. Commit transaction.
+11. Nếu lỗi ở bất kỳ bước nào thì rollback.
+
+### Cancel sales order
+
+Endpoint:
+
+```http
 POST /api/sales-orders/{id}/cancel
 ```
 
-Expected:
+Chỉ sales order đang `Pending` mới được cancel. Confirmed sales order không được cancel trong version này vì cần rule hoàn kho rõ ràng.
 
-- Sales order creation validates active customer, active products, and enough inventory.
-- Confirm changes status from `Pending` to `Confirmed` once.
-- Re-confirming the same sales order returns conflict.
-- Confirm deducts inventory and writes stock transactions referencing the sales order.
-- Oversell is prevented by inventory row locking and stock validation.
-- Only pending sales orders can be cancelled.
+## Transaction handling
 
-### 7. Payment APIs
+Project dùng transaction để bảo vệ các nghiệp vụ có nhiều bước ghi database.
 
-Test:
+### Nguyên tắc chung
+
+Một nghiệp vụ quan trọng phải đảm bảo atomic:
+
+- Hoặc tất cả thay đổi cùng thành công.
+- Hoặc khi lỗi thì rollback toàn bộ.
+- Không lưu dữ liệu nửa vời.
+
+### Các flow có transaction
+
+| Flow | Tác dụng transaction |
+|---|---|
+| Confirm purchase order | Update status, tăng inventory, ghi stock transactions cùng một transaction. |
+| Confirm sales order | Update status, trừ inventory, ghi stock transactions cùng một transaction. |
+| Create payment | Lock sales order, kiểm tra overpayment, insert payment, update payment status cùng một transaction. |
+
+### Chống race condition
+
+Project xử lý các lỗi cạnh tranh dữ liệu bằng các cách sau:
+
+- Conditional status update: chỉ update từ `Pending` sang `Confirmed` hoặc `Cancelled` nếu trạng thái hiện tại vẫn đúng.
+- Row lock inventory khi confirm order để tránh oversell.
+- Row lock sales order khi tạo payment để tránh overpayment đồng thời.
+- Recalculate total paid trong transaction trước khi insert payment.
+
+### Payment transaction
+
+Endpoint:
 
 ```http
-GET /api/sales-orders/{salesOrderId}/payments
 POST /api/sales-orders/{salesOrderId}/payments
 ```
 
-Valid request example:
+Luồng xử lý:
 
-```json
-{
-  "amount": 700000,
-  "paymentMethod": "Bank Transfer",
-  "note": "Pay remaining amount"
-}
-```
+1. Kiểm tra amount lớn hơn 0.
+2. Chuẩn hoá payment method.
+3. Bắt đầu transaction.
+4. Lock sales order row.
+5. Chỉ cho payment nếu sales order là `Confirmed` hoặc `Completed`.
+6. Tính order total từ sales order items.
+7. Tính tổng đã thanh toán từ payments hiện có.
+8. Reject nếu thanh toán mới làm tổng paid vượt order total.
+9. Insert payment.
+10. Update payment status của sales order thành `Unpaid`, `Partial` hoặc `Paid`.
+11. Commit transaction.
 
-Expected:
+Payment methods hợp lệ:
 
-- Payment is allowed only for `Confirmed` or `Completed` sales orders.
-- Payment method must be `Cash` or `Bank Transfer`.
-- Partial payment sets order payment status to `Partial`.
-- Full payment sets order payment status to `Paid`.
-- Overpayment returns validation error and does not insert a payment.
-- Concurrent payment requests cannot overpay the same sales order.
-- Payment note is saved and returned in the response.
+- `Cash`.
+- `Bank Transfer`.
 
-### 8. Reports and daily summary job
+## Role & permission
 
-Test:
+Project dùng JWT Bearer Authentication và role-based authorization.
+
+### Roles
+
+Các role hợp lệ:
+
+| Role | Ý nghĩa |
+|---|---|
+| `ADMIN` | Quản trị hệ thống, có quyền cao nhất. |
+| `MANAGER` | Quản lý nghiệp vụ order/report. |
+| `STAFF` | Nhân viên thao tác master data, inventory, order cơ bản. |
+| `ACCOUNTANT` | Kế toán, thao tác payment và report. |
+
+### Authorization policies
+
+| Policy | Roles |
+|---|---|
+| `AdminOnly` | `ADMIN` |
+| `StaffAccess` | `ADMIN`, `STAFF` |
+| `ManagerAccess` | `ADMIN`, `MANAGER` |
+| `AccountantAccess` | `ADMIN`, `ACCOUNTANT` |
+| `AuthenticatedRoles` | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
+
+### Permission summary
+
+| Area | Permission |
+|---|---|
+| Auth register/login | Allow anonymous. |
+| Auth profile | Authenticated user. |
+| Roles management | `ADMIN`. |
+| Inventory import/export/history | `ADMIN` hoặc `STAFF`. |
+| Purchase order create | `ADMIN` hoặc `STAFF`. |
+| Purchase order confirm | `ADMIN` hoặc `MANAGER`. |
+| Sales order create | `ADMIN` hoặc `STAFF`. |
+| Sales order confirm | `ADMIN` hoặc `MANAGER`. |
+| Payments | `ADMIN` hoặc `ACCOUNTANT`. |
+| Reports | `ADMIN`, `MANAGER`, `ACCOUNTANT`. |
+| Daily summary job | `ADMIN`. |
+
+### Tài khoản test
+
+Sau khi seed `challenge11_test_data.sql`, có thể dùng các tài khoản:
+
+| Email | Password | Role |
+|---|---|---|
+| `admin11@erp.com` | `P@ssw0rd123` | `ADMIN` |
+| `manager11@erp.com` | `P@ssw0rd123` | `MANAGER` |
+| `accountant11@erp.com` | `P@ssw0rd123` | `ACCOUNTANT` |
+| `staff11@erp.com` | `P@ssw0rd123` | `STAFF` |
+| `norole11@erp.com` | `P@ssw0rd123` | Không có role, dùng để test 403. |
+| `rolechange11@erp.com` | `P@ssw0rd123` | `STAFF` ban đầu, dùng test assign role. |
+
+## Report/background job
+
+### Report APIs
+
+| Endpoint | Mô tả |
+|---|---|
+| `GET /api/reports/revenue?fromDate=&toDate=` | Báo cáo doanh thu theo ngày. |
+| `GET /api/reports/inventory-low-stock` | Danh sách sản phẩm tồn kho thấp. |
+| `GET /api/reports/sales/export?fromDate=&toDate=` | Export sales report dạng CSV. |
+
+Revenue report chỉ tính sales orders có status:
+
+- `Confirmed`.
+- `Completed`.
+
+Low stock report dùng threshold mặc định là quantity nhỏ hơn 10.
+
+Sales export trả về file CSV gồm order number, customer, total amount, payment status và created date.
+
+### Daily summary job
+
+Endpoint chạy job thủ công:
 
 ```http
-GET /api/reports/revenue?fromDate=&toDate=
-GET /api/reports/inventory-low-stock
-GET /api/reports/sales/export
 POST /api/jobs/daily-summary/run
 ```
 
-Expected:
+Job tổng hợp trong ngày:
 
-- Report APIs are available for `ADMIN`, `MANAGER`, and `ACCOUNTANT`.
-- `STAFF` cannot access report APIs.
-- Daily summary job logs start, completion, and failure details.
+- Total sales orders.
+- Total purchase orders.
+- Total revenue.
+- Total payments.
+- Low stock products.
 
-## Repo Hygiene
+Job có log khi bắt đầu, khi hoàn thành và khi lỗi. Endpoint này yêu cầu role `ADMIN`.
 
-The API project `.gitignore` excludes:
+## Dữ liệu test
 
-- Build outputs: `bin/`, `obj/`
-- Local planning files: `plans/`
-- Local environment files: `.env`
-- Local IDE files and logs
+File seed đầy đủ là:
 
-Do not commit local secrets, local planning files, build output, or generated temporary files.
+```text
+MiniERP.Api/database/challenge11_test_data.sql
+```
+
+File này tạo data phục vụ test:
+
+- Auth và role-based authorization.
+- CRUD master data.
+- Inventory import/export/history.
+- Purchase order confirm/cancel.
+- Sales order confirm/cancel.
+- Payment partial/full/overpayment.
+- Revenue report.
+- Low stock report.
+- Sales export.
+- Daily summary job.
+
+Nếu muốn reset test data trong database đã có schema, chạy lại:
+
+```powershell
+psql -U postgres -d MiniERP -f .\MiniERP.Api\database\challenge11_test_data.sql
+```
+
+Với Docker container đang chạy:
+
+```powershell
+Get-Content -Raw -Path .\MiniERP.Api\database\challenge11_test_data.sql | docker exec -i minierp-postgres psql -v ON_ERROR_STOP=1 -U minierp -d minierp
+```
+
+## Repo hygiene
+
+Không commit các file/thư mục sau:
+
+- `bin/`.
+- `obj/`.
+- `.vs/`.
+- `.env`.
+- Local secrets.
+- Local logs hoặc temporary files.
+
+Docker build context đã được bảo vệ bằng `.dockerignore` để tránh copy `bin/` và `obj/` từ Windows vào Linux container.
+
+## Lệnh commit gợi ý
+
+```powershell
+git status
+git add README.md MiniERP.Api/Dockerfile MiniERP.Api/.dockerignore docker-compose.yml
+git commit -m "Add Docker setup and project documentation"
+```
 
 ## Author
 
