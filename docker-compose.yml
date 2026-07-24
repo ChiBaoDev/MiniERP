@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: minierp-postgres
+    environment:
+      POSTGRES_USER: minierp
+      POSTGRES_PASSWORD: minierp_password
+      POSTGRES_DB: minierp
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./MiniERP.Api/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./MiniERP.Api/database/add_indexes.sql:/docker-entrypoint-initdb.d/02-add-indexes.sql:ro
+      - ./MiniERP.Api/database/challenge11_test_data.sql:/docker-entrypoint-initdb.d/03-challenge11-test-data.sql:ro
+
+  minierp-api:
+    container_name: minierp-api
+    build:
+      context: ./MiniERP.Api
+      dockerfile: Dockerfile
+    depends_on:
+      - postgres
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=minierp;Username=minierp;Password=minierp_password
+      Jwt__Key: minierp-development-secret-key-change-me-1234567890
+
+volumes:
+  postgres_data:
