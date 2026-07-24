@@ -136,37 +136,37 @@ Expected response:
 
 The API uses JWT Bearer authentication and role-based authorization policies.
 
-| Policy | Roles |
-| --- | --- |
-| `AdminOnly` | `ADMIN` |
-| `StaffAccess` | `ADMIN`, `STAFF` |
-| `ManagerAccess` | `ADMIN`, `MANAGER` |
-| `AccountantAccess` | `ADMIN`, `ACCOUNTANT` |
+| Policy                 | Roles                                             |
+| ---------------------- | ------------------------------------------------- |
+| `AdminOnly`          | `ADMIN`                                         |
+| `StaffAccess`        | `ADMIN`, `STAFF`                              |
+| `ManagerAccess`      | `ADMIN`, `MANAGER`                            |
+| `AccountantAccess`   | `ADMIN`, `ACCOUNTANT`                         |
 | `AuthenticatedRoles` | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
 
 Main auth endpoints:
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `POST` | `/api/auth/register` | Register a user |
-| `POST` | `/api/auth/login` | Login and receive JWT token |
-| `GET` | `/api/auth/profile` | Get current authenticated profile |
+| Method   | Endpoint               | Description                       |
+| -------- | ---------------------- | --------------------------------- |
+| `POST` | `/api/auth/register` | Register a user                   |
+| `POST` | `/api/auth/login`    | Login and receive JWT token       |
+| `GET`  | `/api/auth/profile`  | Get current authenticated profile |
 
 ## Core API Areas
 
-| Area | Endpoints |
-| --- | --- |
-| Customers | `/api/customers` |
-| Suppliers | `/api/suppliers` |
-| Categories | `/api/categories` |
-| Units | `/api/units` |
-| Products | `/api/products` |
-| Inventory | `/api/inventory` |
-| Purchase Orders | `/api/purchase-orders` |
-| Sales Orders | `/api/sales-orders` |
-| Payments | `/api/sales-orders/{salesOrderId}/payments` |
-| Reports | `/api/reports/*` |
-| Jobs | `/api/jobs/daily-summary/run` |
+| Area            | Endpoints                                     |
+| --------------- | --------------------------------------------- |
+| Customers       | `/api/customers`                            |
+| Suppliers       | `/api/suppliers`                            |
+| Categories      | `/api/categories`                           |
+| Units           | `/api/units`                                |
+| Products        | `/api/products`                             |
+| Inventory       | `/api/inventory`                            |
+| Purchase Orders | `/api/purchase-orders`                      |
+| Sales Orders    | `/api/sales-orders`                         |
+| Payments        | `/api/sales-orders/{salesOrderId}/payments` |
+| Reports         | `/api/reports/*`                            |
+| Jobs            | `/api/jobs/daily-summary/run`               |
 
 ## Sales Order Confirm Transaction
 
@@ -242,11 +242,11 @@ Commit
 
 Payment status values:
 
-| Status | Meaning |
-| --- | --- |
-| `Unpaid` | No payment has been recorded |
+| Status      | Meaning                                                   |
+| ----------- | --------------------------------------------------------- |
+| `Unpaid`  | No payment has been recorded                              |
 | `Partial` | Total paid is greater than zero and less than order total |
-| `Paid` | Total paid equals order total |
+| `Paid`    | Total paid equals order total                             |
 
 Allowed payment methods:
 
@@ -281,18 +281,18 @@ These items already existed in the project and were preserved:
 
 ### Fixed in this branch
 
-| Challenge | Fix summary |
-| --- | --- |
-| Challenge 0 | Repository hygiene, local plan ignore rule, safer configuration posture |
-| Challenge 1 | Externalized connection string/JWT secret, audit fields, schema upgrade script, stock transaction balance fields |
-| Challenge 2 | Master data duplicate/not-found/conflict errors, soft delete/inactive filtering, supplier pagination/search |
-| Challenge 3 | Product cost/selling price model, active category/unit validation, soft delete for referenced product data |
-| Challenge 4 | Inventory transaction traceability, stock before/after, reason/note, stock transaction filters, row locking |
-| Challenge 5 | Common constants/custom exception model and consistent authorization/error behavior foundation |
-| Challenge 6 | Purchase order duplicate item handling, atomic confirm, double-confirm protection, stock references |
-| Challenge 7 | Sales order atomic confirm, oversell/double-confirm protection, explicit product active checks, stock references |
+| Challenge   | Fix summary                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| Challenge 0 | Repository hygiene, local plan ignore rule, safer configuration posture                                               |
+| Challenge 1 | Externalized connection string/JWT secret, audit fields, schema upgrade script, stock transaction balance fields      |
+| Challenge 2 | Master data duplicate/not-found/conflict errors, soft delete/inactive filtering, supplier pagination/search           |
+| Challenge 3 | Product cost/selling price model, active category/unit validation, soft delete for referenced product data            |
+| Challenge 4 | Inventory transaction traceability, stock before/after, reason/note, stock transaction filters, row locking           |
+| Challenge 5 | Common constants/custom exception model and consistent authorization/error behavior foundation                        |
+| Challenge 6 | Purchase order duplicate item handling, atomic confirm, double-confirm protection, stock references                   |
+| Challenge 7 | Sales order atomic confirm, oversell/double-confirm protection, explicit product active checks, stock references      |
 | Challenge 8 | Payment transaction, persisted payment status, method validation, note persistence, concurrent overpayment protection |
-| Challenge 9 | Query validators, max pagination limit, date range validation, no-tracking query review, index script polish |
+| Challenge 9 | Query validators, max pagination limit, date range validation, no-tracking query review, index script polish          |
 
 ## Manual Test Evidence Checklist
 
