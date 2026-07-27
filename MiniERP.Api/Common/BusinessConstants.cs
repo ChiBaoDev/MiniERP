@@ -67,3 +67,9 @@ public static class PaginationDefaults
     public const int DefaultPageSize = 10;
     public const int MaxPageSize = 100;
 }
+
+public static class ReportDefaults
+{
+    public const int DefaultLowStockThreshold = 10;
+    public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
+}

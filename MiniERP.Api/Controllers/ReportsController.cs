@@ -34,11 +34,12 @@ public class ReportsController : ControllerBase
     }
 
 
-    // GET: api/reports/inventory-low-stock
+    // GET: api/reports/inventory-low-stock?threshold=
     [HttpGet("inventory-low-stock")]
-    public async Task<IActionResult> GetLowStockReport()
+    public async Task<IActionResult> GetLowStockReport(
+        [FromQuery] int threshold = ReportDefaults.DefaultLowStockThreshold)
     {
-        var result = await _service.GetLowStockReport();
+        var result = await _service.GetLowStockReport(threshold);
 
 
         return Ok(ApiResponse.Ok(result));

@@ -637,17 +637,29 @@ Sau khi seed `challenge11_test_data.sql`, có thể dùng các tài khoản:
 | Endpoint | Mô tả |
 |---|---|
 | `GET /api/reports/revenue?fromDate=&toDate=` | Báo cáo doanh thu theo ngày. |
-| `GET /api/reports/inventory-low-stock` | Danh sách sản phẩm tồn kho thấp. |
+| `GET /api/reports/inventory-low-stock?threshold=` | Danh sách sản phẩm tồn kho thấp, cho phép truyền threshold. |
 | `GET /api/reports/sales/export?fromDate=&toDate=` | Export sales report dạng CSV. |
 
-Revenue report chỉ tính sales orders có status:
+Validation áp dụng cho report:
+
+- `fromDate` phải nhỏ hơn hoặc bằng `toDate`.
+- `threshold` phải lớn hơn hoặc bằng 0.
+- Query report/export dùng read-only query với `AsNoTracking()` để giảm overhead tracking khi dữ liệu lớn.
+
+Revenue report hiện là doanh thu theo đơn hàng, không phải doanh thu thực thu theo payment. Công thức đang tính tổng order items của sales orders có status:
 
 - `Confirmed`.
 - `Completed`.
 
-Low stock report dùng threshold mặc định là quantity nhỏ hơn 10.
+Nếu cần báo cáo thực thu kế toán, nên tạo report riêng dựa trên bảng payments.
 
-Sales export trả về file CSV gồm order number, customer, total amount, payment status và created date.
+Low stock report dùng threshold mặc định là quantity nhỏ hơn 10. Có thể override bằng query:
+
+```http
+GET /api/reports/inventory-low-stock?threshold=5
+```
+
+Sales export trả về file CSV gồm order number, customer, total amount, payment status và created date. CSV export đã escape comma/quote/newline và sanitize CSV injection bằng cách prefix apostrophe cho cell text có nội dung bắt đầu bằng `=`, `+`, `-`, hoặc `@` khi mở bằng Excel.
 
 ### Daily summary job
 
@@ -656,6 +668,8 @@ Endpoint chạy job thủ công:
 ```http
 POST /api/jobs/daily-summary/run
 ```
+
+Trong version này, Daily Summary là manual trigger simulation qua API, chưa phải background job tự động hằng ngày. Nếu yêu cầu chạy tự động production, có thể nâng cấp sang `BackgroundService`, `IHostedService`, Hangfire hoặc Quartz.
 
 Job tổng hợp trong ngày:
 
@@ -666,6 +680,27 @@ Job tổng hợp trong ngày:
 - Low stock products.
 
 Job có log khi bắt đầu, khi hoàn thành và khi lỗi. Endpoint này yêu cầu role `ADMIN`.
+
+Daily summary dùng timezone cấu hình qua key `Report:TimeZoneId`, mặc định là `Asia/Ho_Chi_Minh`. Có thể override bằng environment variable:
+
+```powershell
+$env:Report__TimeZoneId="Asia/Ho_Chi_Minh"
+```
+
+### Report test evidence checklist
+
+Các case cần test và gửi mentor sau khi chạy API:
+
+| Case | Endpoint/command | Expected |
+|---|---|---|
+| Revenue report success | `GET /api/reports/revenue?fromDate=2026-01-01&toDate=2026-12-31` | 200 và response `ApiResponse` có danh sách revenue theo ngày. |
+| Revenue date invalid | `GET /api/reports/revenue?fromDate=2026-12-31&toDate=2026-01-01` | 400, message `fromDate must be less than or equal to toDate`. |
+| Low stock default | `GET /api/reports/inventory-low-stock` | 200, dùng threshold mặc định 10. |
+| Low stock custom threshold | `GET /api/reports/inventory-low-stock?threshold=5` | 200, dùng threshold 5. |
+| Low stock invalid threshold | `GET /api/reports/inventory-low-stock?threshold=-1` | 400, message `threshold must be greater than or equal to 0`. |
+| CSV export success | `GET /api/reports/sales/export?fromDate=2026-01-01&toDate=2026-12-31` | 200, response content type `text/csv`, có UTF-8 BOM. |
+| Daily summary success | `POST /api/jobs/daily-summary/run` | 200 và log job completed. |
+| Job/API fail evidence | Chạy khi thiếu DB hoặc sai connection string trong môi trường test riêng | Log error từ job/middleware, không lộ secret. |
 
 ## Dữ liệu test
 

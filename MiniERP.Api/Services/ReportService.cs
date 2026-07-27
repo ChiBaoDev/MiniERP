@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Reports;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -8,29 +9,25 @@ namespace MiniERP.Api.Services;
 
 public class ReportService
 {
-    private const string ConfirmedStatus = "Confirmed";
-    private const string CompletedStatus = "Completed";
-    private const string UnpaidStatus = "UNPAID";
-    private const string PartialStatus = "PARTIAL";
-    private const string PaidStatus = "PAID";
-    private const int DefaultLowStockThreshold = 10;
-
     private static readonly string[] RevenueStatuses =
     {
-        ConfirmedStatus,
-        CompletedStatus
+        OrderStatuses.Confirmed,
+        OrderStatuses.Completed
     };
 
     private readonly ReportRepository _repository;
     private readonly ILogger<ReportService> _logger;
+    private readonly IConfiguration _configuration;
 
 
     public ReportService(
         ReportRepository repository,
-        ILogger<ReportService> logger)
+        ILogger<ReportService> logger,
+        IConfiguration configuration)
     {
         _repository = repository;
         _logger = logger;
+        _configuration = configuration;
     }
 
 
@@ -38,6 +35,10 @@ public class ReportService
         DateTime? fromDate = null,
         DateTime? toDate = null)
     {
+        EnsureValidDateRange(
+            fromDate,
+            toDate);
+
         var salesOrders = await _repository.GetSalesOrders(
             fromDate,
             toDate,
@@ -58,8 +59,10 @@ public class ReportService
 
 
     public async Task<List<LowStockReportDto>> GetLowStockReport(
-        int threshold = DefaultLowStockThreshold)
+        int threshold = ReportDefaults.DefaultLowStockThreshold)
     {
+        EnsureValidThreshold(threshold);
+
         var inventories = await _repository.GetLowStockInventories(threshold);
 
         return inventories
@@ -72,6 +75,10 @@ public class ReportService
         DateTime? fromDate = null,
         DateTime? toDate = null)
     {
+        EnsureValidDateRange(
+            fromDate,
+            toDate);
+
         var salesOrders = await _repository.GetSalesOrders(
             fromDate,
             toDate);
@@ -120,9 +127,7 @@ public class ReportService
 
         try
         {
-            var today = DateTime.SpecifyKind(
-                DateTime.Today,
-                DateTimeKind.Unspecified);
+            var today = GetBusinessToday();
             var endOfDay = today.AddDays(1).AddTicks(-1);
 
             var salesOrders = await _repository.GetSalesOrders(
@@ -138,7 +143,7 @@ public class ReportService
                 endOfDay);
 
             var lowStockInventories = await _repository.GetLowStockInventories(
-                DefaultLowStockThreshold);
+                ReportDefaults.DefaultLowStockThreshold);
 
             var revenue = CalculateTotalRevenue(
                 salesOrders.Where(IsRevenueOrder));
@@ -221,8 +226,8 @@ public class ReportService
 
     private static bool IsRevenueOrder(SalesOrder salesOrder)
     {
-        return salesOrder.Status == ConfirmedStatus
-            || salesOrder.Status == CompletedStatus;
+        return salesOrder.Status == OrderStatuses.Confirmed
+            || salesOrder.Status == OrderStatuses.Completed;
     }
 
 
@@ -231,12 +236,12 @@ public class ReportService
         decimal totalPaid)
     {
         if (totalPaid <= 0)
-            return UnpaidStatus;
+            return PaymentStatuses.Unpaid;
 
         if (totalPaid < totalAmount)
-            return PartialStatus;
+            return PaymentStatuses.Partial;
 
-        return PaidStatus;
+        return PaymentStatuses.Paid;
     }
 
 
@@ -261,9 +266,73 @@ public class ReportService
     }
 
 
+    private DateTime GetBusinessToday()
+    {
+        var timeZoneId = _configuration["Report:TimeZoneId"]
+            ?? ReportDefaults.DefaultTimeZoneId;
+
+        var timeZone = ResolveTimeZone(timeZoneId);
+        var nowInBusinessTimeZone = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.UtcNow,
+            timeZone);
+
+        return DateTime.SpecifyKind(
+            nowInBusinessTimeZone.Date,
+            DateTimeKind.Unspecified);
+    }
+
+
+    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
+    {
+        var candidateIds = new[]
+        {
+            timeZoneId,
+            ReportDefaults.DefaultTimeZoneId,
+            "SE Asia Standard Time"
+        };
+
+        foreach (var candidateId in candidateIds.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(candidateId);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+            }
+            catch (InvalidTimeZoneException)
+            {
+            }
+        }
+
+        return TimeZoneInfo.Utc;
+    }
+
+
+    private static void EnsureValidDateRange(
+        DateTime? fromDate,
+        DateTime? toDate)
+    {
+        if (fromDate.HasValue
+            && toDate.HasValue
+            && fromDate.Value > toDate.Value)
+        {
+            throw new BadRequestException("fromDate must be less than or equal to toDate");
+        }
+    }
+
+
+    private static void EnsureValidThreshold(int threshold)
+    {
+        if (threshold < 0)
+            throw new BadRequestException("threshold must be greater than or equal to 0");
+    }
+
+
     private static string EscapeCsv(string? value)
     {
         value ??= string.Empty;
+        value = SanitizeCsvInjection(value);
 
         var mustQuote = value.Contains(',')
             || value.Contains('"')
@@ -277,5 +346,21 @@ public class ReportService
         return mustQuote
             ? $"\"{escaped}\""
             : escaped;
+    }
+
+
+    private static string SanitizeCsvInjection(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return value;
+
+        var firstNonWhitespaceCharacter = value
+            .TrimStart()
+            .FirstOrDefault();
+
+        if (firstNonWhitespaceCharacter is '=' or '+' or '-' or '@')
+            return $"'{value}";
+
+        return value;
     }
 }

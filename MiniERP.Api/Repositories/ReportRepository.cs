@@ -6,8 +6,6 @@ namespace MiniERP.Api.Repositories;
 
 public class ReportRepository
 {
-    private const int DefaultLowStockThreshold = 10;
-
     private readonly MiniErpDbContext _context;
 
 
@@ -23,6 +21,8 @@ public class ReportRepository
         IReadOnlyCollection<string>? statuses = null)
     {
         var query = _context.SalesOrders
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(order => order.Customer)
             .Include(order => order.SalesOrderItems)
                 .ThenInclude(item => item.Product)
@@ -45,10 +45,10 @@ public class ReportRepository
     }
 
 
-    public async Task<List<Inventory>> GetLowStockInventories(
-        int threshold = DefaultLowStockThreshold)
+    public async Task<List<Inventory>> GetLowStockInventories(int threshold)
     {
         return await _context.Inventories
+            .AsNoTracking()
             .Include(inventory => inventory.Product)
             .Where(inventory => inventory.Quantity < threshold)
             .OrderBy(inventory => inventory.Quantity)
@@ -62,6 +62,8 @@ public class ReportRepository
         DateTime? toDate = null)
     {
         var query = _context.PurchaseOrders
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(order => order.Supplier)
             .Include(order => order.PurchaseOrderItems)
                 .ThenInclude(item => item.Product)
@@ -83,6 +85,7 @@ public class ReportRepository
         DateTime? toDate = null)
     {
         var query = _context.Payments
+            .AsNoTracking()
             .Include(payment => payment.SalesOrder)
             .AsQueryable();
 
