@@ -808,14 +808,6 @@ Không commit các file/thư mục sau:
 
 Root `.gitignore` chặn file môi trường thật và build output ở toàn repo. Docker build context đã được bảo vệ bằng `MiniERP.Api/.dockerignore` để tránh copy `bin/` và `obj/` từ Windows vào Linux container.
 
-## Lệnh commit gợi ý cho Challenge 12
-
-```powershell
-git status --short
-git add .gitignore .env.example README.md docker-compose.yml MiniERP.Api/Dockerfile
-git commit -m "chore: externalize docker secrets and add container healthchecks"
-```
-
 ## Author
 
 - Nguyen Chi Bao
