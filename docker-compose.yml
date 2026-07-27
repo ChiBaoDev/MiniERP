@@ -3,14 +3,20 @@ services:
     image: postgres:16
     container_name: minierp-postgres
     environment:
-      POSTGRES_USER: minierp
-      POSTGRES_PASSWORD: minierp_password
-      POSTGRES_DB: minierp
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./MiniERP.Api/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
       - ./MiniERP.Api/database/add_indexes.sql:/docker-entrypoint-initdb.d/02-add-indexes.sql:ro
       - ./MiniERP.Api/database/challenge11_test_data.sql:/docker-entrypoint-initdb.d/03-challenge11-test-data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   minierp-api:
     container_name: minierp-api
@@ -18,14 +24,22 @@ services:
       context: ./MiniERP.Api
       dockerfile: Dockerfile
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     ports:
-      - "8080:8080"
+      - "${API_HTTP_PORT:-8080}:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=minierp;Username=minierp;Password=minierp_password
-      Jwt__Key: minierp-development-secret-key-change-me-1234567890
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:?POSTGRES_DB is required};Username=${POSTGRES_USER:?POSTGRES_USER is required};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      Jwt__Key: ${JWT_KEY:?JWT_KEY is required}
+      Report__TimeZoneId: ${REPORT_TIME_ZONE_ID:-Asia/Ho_Chi_Minh}
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/api/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
 volumes:
   postgres_data:

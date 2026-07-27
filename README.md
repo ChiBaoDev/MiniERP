@@ -211,13 +211,38 @@ Project đã có Docker setup gồm:
 - `MiniERP.Api/Dockerfile`: build, publish và chạy API bằng .NET runtime image.
 - `MiniERP.Api/.dockerignore`: loại bỏ `bin/`, `obj/` và file local khỏi Docker build context.
 - `docker-compose.yml`: chạy PostgreSQL container và API container.
+- `.env.example`: file mẫu cấu hình Docker/local, không chứa secret thật.
 
 ### Docker services
 
-| Service | Vai trò |
+| Service | Vai trò | Healthcheck |
+|---|---|---|
+| `postgres` | PostgreSQL container dùng image `postgres:16`. | `pg_isready` kiểm tra database ready. |
+| `minierp-api` | ASP.NET Core API container được build từ `MiniERP.Api/Dockerfile`. | Gọi `GET /api/health` bằng `curl`. |
+
+`minierp-api` dùng `depends_on` với `condition: service_healthy`, vì vậy API chỉ start sau khi PostgreSQL container báo healthy.
+
+### Cấu hình Docker bằng `.env`
+
+`docker-compose.yml` không hard-code password/JWT secret. Trước khi chạy Docker, copy file mẫu:
+
+```powershell
+Copy-Item .\.env.example .\.env
+```
+
+Sau đó mở `.env` và đổi các giá trị secret:
+
+| Biến | Ý nghĩa |
 |---|---|
-| `postgres` | PostgreSQL container dùng image `postgres:16`. |
-| `minierp-api` | ASP.NET Core API container được build từ `MiniERP.Api/Dockerfile`. |
+| `POSTGRES_USER` | Username PostgreSQL trong container. |
+| `POSTGRES_PASSWORD` | Password PostgreSQL, phải đổi sang giá trị mạnh. |
+| `POSTGRES_DB` | Database name. |
+| `API_HTTP_PORT` | Port publish API ra máy host, mặc định 8080. |
+| `ASPNETCORE_ENVIRONMENT` | Môi trường chạy API. |
+| `REPORT_TIME_ZONE_ID` | Timezone report/job, mặc định `Asia/Ho_Chi_Minh`. |
+| `JWT_KEY` | JWT signing key, phải dài tối thiểu 32 ký tự và không dùng default yếu. |
+
+File `.env` thật đã được ignore bởi root `.gitignore`; chỉ commit `.env.example`.
 
 ### Cách Docker Compose khởi tạo database
 
@@ -227,11 +252,14 @@ Khi PostgreSQL volume mới/rỗng, Compose mount các script vào `/docker-entr
 2. `MiniERP.Api/database/add_indexes.sql`: tạo thêm index.
 3. `MiniERP.Api/database/challenge11_test_data.sql`: seed data test đầy đủ.
 
-Lưu ý: PostgreSQL chỉ tự chạy các file trong `/docker-entrypoint-initdb.d/` khi volume database chưa tồn tại. Nếu volume đã có dữ liệu, các script này không tự chạy lại.
+Lưu ý: PostgreSQL chỉ tự chạy các file trong `/docker-entrypoint-initdb.d/` khi volume database chưa tồn tại. Nếu volume đã có dữ liệu, các script này không tự chạy lại. Khi schema đổi, dùng một trong hai cách:
+
+- Reset volume Docker nếu chỉ là môi trường demo/dev.
+- Dùng migration/upgrade script như `MiniERP.Api/database/commit2_upgrade_existing_db.sql` nếu cần giữ dữ liệu.
 
 ### Chạy Docker lần đầu
 
-Mở Docker Desktop, sau đó chạy tại root project:
+Mở Docker Desktop, tạo `.env`, sau đó chạy tại root project:
 
 ```powershell
 docker compose up --build
@@ -241,6 +269,12 @@ Swagger Docker URL:
 
 ```text
 http://localhost:8080/swagger
+```
+
+Health Docker URL:
+
+```text
+http://localhost:8080/api/health
 ```
 
 ### Chạy Docker ở background
@@ -264,18 +298,30 @@ docker compose down -v
 docker compose up --build
 ```
 
-### Kiểm tra container
+### Kiểm tra container và health status
 
 ```powershell
-docker ps
+docker compose ps
 ```
 
-Kỳ vọng có 2 container running:
+Kỳ vọng có 2 container healthy/running:
 
 - `minierp-api`.
 - `minierp-postgres`.
 
+Kiểm tra API health từ host:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/health
+```
+
 ### Vào PostgreSQL container
+
+```powershell
+docker exec -it minierp-postgres psql -U $env:POSTGRES_USER -d $env:POSTGRES_DB
+```
+
+Nếu đang dùng giá trị trong `.env.example`:
 
 ```powershell
 docker exec -it minierp-postgres psql -U minierp -d minierp
@@ -299,6 +345,19 @@ Thoát `psql`:
 docker compose logs -f minierp-api
 docker compose logs -f postgres
 ```
+
+### Docker evidence checklist cho mentor
+
+Sau khi chạy Docker thật, chụp hoặc copy output các bước sau:
+
+| Evidence | Command/URL | Expected |
+|---|---|---|
+| Compose build/run | `docker compose up --build` | API và PostgreSQL start thành công, không lỗi secret/config. |
+| Container healthy | `docker compose ps` | `minierp-api` và `minierp-postgres` healthy/running. |
+| API health OK | `Invoke-RestMethod http://localhost:8080/api/health` | Response success từ health API. |
+| Swagger mở được | `http://localhost:8080/swagger` | Swagger UI load được. |
+| DB connect OK | `docker exec -it minierp-postgres psql -U minierp -d minierp` | Vào được PostgreSQL và xem được tables bằng `\dt`. |
+| Report API chạy được | `GET /api/reports/revenue?fromDate=2026-01-01&toDate=2026-12-31` | 200 với token role `ADMIN`, `MANAGER`, hoặc `ACCOUNTANT`. |
 
 ## Database design
 
@@ -743,17 +802,18 @@ Không commit các file/thư mục sau:
 - `obj/`.
 - `.vs/`.
 - `.env`.
+- `.env.*` trừ `.env.example`.
 - Local secrets.
 - Local logs hoặc temporary files.
 
-Docker build context đã được bảo vệ bằng `.dockerignore` để tránh copy `bin/` và `obj/` từ Windows vào Linux container.
+Root `.gitignore` chặn file môi trường thật và build output ở toàn repo. Docker build context đã được bảo vệ bằng `MiniERP.Api/.dockerignore` để tránh copy `bin/` và `obj/` từ Windows vào Linux container.
 
-## Lệnh commit gợi ý
+## Lệnh commit gợi ý cho Challenge 12
 
 ```powershell
-git status
-git add README.md MiniERP.Api/Dockerfile MiniERP.Api/.dockerignore docker-compose.yml
-git commit -m "Add Docker setup and project documentation"
+git status --short
+git add .gitignore .env.example README.md docker-compose.yml MiniERP.Api/Dockerfile
+git commit -m "chore: externalize docker secrets and add container healthchecks"
 ```
 
 ## Author
