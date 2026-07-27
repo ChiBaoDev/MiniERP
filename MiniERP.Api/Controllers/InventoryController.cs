@@ -7,7 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "StaffAccess")]
+[Authorize(Policy = AuthorizationPolicies.StaffAccess)]
 [Route("api/inventory")]
 public class InventoryController : ControllerBase
 {

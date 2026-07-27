@@ -8,7 +8,7 @@ namespace MiniERP.Api.Controllers;
 
 
 [ApiController]
-[Authorize(Policy = "AuthenticatedRoles")]
+[Authorize(Policy = AuthorizationPolicies.AuthenticatedRoles)]
 [Route("api/customers")]
 public class CustomersController : ControllerBase
 {

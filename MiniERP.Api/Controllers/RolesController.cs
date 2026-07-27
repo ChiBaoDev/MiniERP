@@ -7,7 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "AdminOnly")]
+[Authorize(Policy = AuthorizationPolicies.AdminOnly)]
 public class RolesController : ControllerBase
 {
     private readonly RoleService _service;
@@ -23,13 +23,10 @@ public class RolesController : ControllerBase
     [HttpGet("api/roles")]
     public async Task<IActionResult> GetAllRoles()
     {
-        var roles = await _service.GetAllRoles();
-        var result = roles
-            .Select(role => role.Name)
-            .ToList();
+        var result = await _service.GetAllRoles();
 
 
-        return Ok(result);
+        return Ok(ApiResponse.Ok(result));
     }
 
 
@@ -44,6 +41,6 @@ public class RolesController : ControllerBase
 
         return Ok(ApiResponse.Ok(
             result,
-            "Role assigned successfully"));
+            "User role replaced successfully"));
     }
 }

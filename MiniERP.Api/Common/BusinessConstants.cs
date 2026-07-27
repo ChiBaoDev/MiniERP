@@ -1,5 +1,31 @@
 namespace MiniERP.Api.Common;
 
+public static class SystemRoles
+{
+    public const string Admin = "ADMIN";
+    public const string Staff = "STAFF";
+    public const string Manager = "MANAGER";
+    public const string Accountant = "ACCOUNTANT";
+
+    public static readonly string[] All =
+    {
+        Admin,
+        Staff,
+        Manager,
+        Accountant
+    };
+}
+
+public static class AuthorizationPolicies
+{
+    public const string AdminOnly = "AdminOnly";
+    public const string StaffAccess = "StaffAccess";
+    public const string ManagerAccess = "ManagerAccess";
+    public const string AccountantAccess = "AccountantAccess";
+    public const string ReportAccess = "ReportAccess";
+    public const string AuthenticatedRoles = "AuthenticatedRoles";
+}
+
 public static class OrderStatuses
 {
     public const string Pending = "Pending";

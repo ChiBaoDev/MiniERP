@@ -6,7 +6,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = "ADMIN")]
+[Authorize(Policy = AuthorizationPolicies.AdminOnly)]
 [Route("api/jobs")]
 public class JobsController : ControllerBase
 {

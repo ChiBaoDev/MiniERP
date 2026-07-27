@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Categories;
@@ -6,6 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = AuthorizationPolicies.AuthenticatedRoles)]
 [Route("api/categories")]
 public class CategoriesController : ControllerBase
 {

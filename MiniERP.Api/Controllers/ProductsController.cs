@@ -7,7 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "AuthenticatedRoles")]
+[Authorize(Policy = AuthorizationPolicies.AuthenticatedRoles)]
 [Route("api/products")]
 public class ProductsController : ControllerBase
 {

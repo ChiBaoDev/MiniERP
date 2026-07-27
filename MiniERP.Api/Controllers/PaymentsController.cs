@@ -7,7 +7,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "AccountantAccess")]
+[Authorize(Policy = AuthorizationPolicies.AccountantAccess)]
 [Route("api/sales-orders/{salesOrderId}/payments")]
 public class PaymentsController : ControllerBase
 {

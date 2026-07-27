@@ -3,6 +3,7 @@ using System.Text;
 using MiniERP.Api.Repositories;
 using MiniERP.Api.Services;
 using MiniERP.Api.Middleware;
+using MiniERP.Api.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -83,24 +84,26 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("AdminOnly", policy =>
-        policy.RequireRole("ADMIN"));
+    options.AddPolicy(AuthorizationPolicies.AdminOnly, policy =>
+        policy.RequireRole(SystemRoles.Admin));
 
-    options.AddPolicy("StaffAccess", policy =>
-        policy.RequireRole("ADMIN", "STAFF"));
+    options.AddPolicy(AuthorizationPolicies.StaffAccess, policy =>
+        policy.RequireRole(SystemRoles.Admin, SystemRoles.Staff));
 
-    options.AddPolicy("ManagerAccess", policy =>
-        policy.RequireRole("ADMIN", "MANAGER"));
+    options.AddPolicy(AuthorizationPolicies.ManagerAccess, policy =>
+        policy.RequireRole(SystemRoles.Admin, SystemRoles.Manager));
 
-    options.AddPolicy("AccountantAccess", policy =>
-        policy.RequireRole("ADMIN", "ACCOUNTANT"));
+    options.AddPolicy(AuthorizationPolicies.AccountantAccess, policy =>
+        policy.RequireRole(SystemRoles.Admin, SystemRoles.Accountant));
 
-    options.AddPolicy("AuthenticatedRoles", policy =>
+    options.AddPolicy(AuthorizationPolicies.ReportAccess, policy =>
         policy.RequireRole(
-            "ADMIN",
-            "STAFF",
-            "MANAGER",
-            "ACCOUNTANT"));
+            SystemRoles.Admin,
+            SystemRoles.Manager,
+            SystemRoles.Accountant));
+
+    options.AddPolicy(AuthorizationPolicies.AuthenticatedRoles, policy =>
+        policy.RequireRole(SystemRoles.All));
 });
 //add database
 var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");

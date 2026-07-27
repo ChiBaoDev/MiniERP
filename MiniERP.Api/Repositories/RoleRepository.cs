@@ -45,6 +45,13 @@ public class RoleRepository
     }
 
 
+    public async Task<int> CountUsersInRole(string roleName)
+    {
+        return await _context.Users
+            .CountAsync(user => user.Roles.Any(role => role.Name == roleName));
+    }
+
+
     public async Task AssignRole(User user)
     {
         _context.Users.Update(user);

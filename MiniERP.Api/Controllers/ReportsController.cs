@@ -6,7 +6,7 @@ using MiniERP.Api.Services;
 namespace MiniERP.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = "ADMIN,MANAGER,ACCOUNTANT")]
+[Authorize(Policy = AuthorizationPolicies.ReportAccess)]
 [Route("api/reports")]
 public class ReportsController : ControllerBase
 {

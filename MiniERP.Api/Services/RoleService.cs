@@ -1,3 +1,4 @@
+using MiniERP.Api.Common;
 using MiniERP.Api.DTOs.Roles;
 using MiniERP.Api.Models;
 using MiniERP.Api.Repositories;
@@ -6,14 +7,6 @@ namespace MiniERP.Api.Services;
 
 public class RoleService
 {
-    private static readonly string[] AllowedRoles =
-    {
-        "ADMIN",
-        "STAFF",
-        "MANAGER",
-        "ACCOUNTANT"
-    };
-
     private readonly RoleRepository _repository;
 
 
@@ -30,7 +23,7 @@ public class RoleService
         return roles
             .Where(role => IsValidRole(role.Name))
             .OrderBy(role => Array.IndexOf(
-                AllowedRoles,
+                SystemRoles.All,
                 NormalizeRole(role.Name)))
             .Select(Map)
             .ToList();
@@ -48,12 +41,16 @@ public class RoleService
         var user = await _repository.GetUserById(userId);
 
         if (user == null)
-            throw new Exception("User not found");
+            throw new NotFoundException("User not found");
 
         var role = await _repository.GetRoleByName(roleName);
 
         if (role == null)
-            throw new Exception("Invalid role");
+            throw new BadRequestException("Invalid role");
+
+        await EnsureDoesNotRemoveLastAdmin(
+            user,
+            roleName);
 
         user.Roles.Clear();
         user.Roles.Add(role);
@@ -70,16 +67,39 @@ public class RoleService
     }
 
 
+    private async Task EnsureDoesNotRemoveLastAdmin(
+        User user,
+        string replacementRole)
+    {
+        if (replacementRole == SystemRoles.Admin)
+            return;
+
+        var userIsAdmin = user.Roles.Any(role =>
+            NormalizeRole(role.Name) == SystemRoles.Admin);
+
+        if (!userIsAdmin)
+            return;
+
+        var adminCount = await _repository.CountUsersInRole(SystemRoles.Admin);
+
+        if (adminCount <= 1)
+        {
+            throw new ConflictException(
+                "Cannot replace the last ADMIN role. Assign another ADMIN before changing this user's role.");
+        }
+    }
+
+
     private static void EnsureValidRole(string role)
     {
         if (!IsValidRole(role))
-            throw new Exception("Invalid role");
+            throw new BadRequestException("Invalid role");
     }
 
 
     private static bool IsValidRole(string role)
     {
-        return AllowedRoles.Contains(NormalizeRole(role));
+        return SystemRoles.All.Contains(NormalizeRole(role));
     }
 
 

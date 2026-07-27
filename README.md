@@ -578,7 +578,28 @@ Các role hợp lệ:
 | `StaffAccess` | `ADMIN`, `STAFF` |
 | `ManagerAccess` | `ADMIN`, `MANAGER` |
 | `AccountantAccess` | `ADMIN`, `ACCOUNTANT` |
+| `ReportAccess` | `ADMIN`, `MANAGER`, `ACCOUNTANT` |
 | `AuthenticatedRoles` | `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT` |
+
+Role name và policy name được gom vào constants trong `MiniERP.Api/Common/BusinessConstants.cs` để tránh hard-code string rải rác trong controller/service.
+
+### Role management API
+
+| Endpoint | Quyền | Ghi chú |
+|---|---|---|
+| `GET /api/roles` | `AdminOnly` | Trả dữ liệu bằng response format chung `ApiResponse`. |
+| `POST /api/users/{id}/roles` | `AdminOnly` | Endpoint này là replace role hiện tại của user bằng role mới, không phải append thêm role. |
+
+Rule bảo vệ quyền quản trị:
+
+- Không cho replace role nếu thao tác đó làm mất ADMIN cuối cùng trong hệ thống.
+- Role input được validate bằng FluentValidation, chỉ nhận `ADMIN`, `STAFF`, `MANAGER`, `ACCOUNTANT`.
+- Lỗi user không tồn tại trả 404, role không hợp lệ trả 400, conflict như mất ADMIN cuối cùng trả 409 qua custom exception.
+
+Lưu ý JWT:
+
+- Role nằm trong JWT claim nên token đã phát hành vẫn giữ quyền cũ đến khi hết hạn.
+- Với production nên dùng token ngắn hạn kết hợp refresh token, security stamp/token version hoặc kiểm tra DB bổ sung ở API quan trọng.
 
 ### Permission summary
 
